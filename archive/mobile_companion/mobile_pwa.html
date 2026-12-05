@@ -1,0 +1,812 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1" />
+<meta name="theme-color" content="#0f172a" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<link rel="manifest" href="/manifest.webmanifest" />
+<link rel="icon" href="/icon.svg" type="image/svg+xml" />
+<title>Brawlhalla Mobile Tracker</title>
+<style>
+  :root {
+    --bg:#0b1120; --panel:#151f33; --sub:#0f172a; --border:rgba(56,189,248,0.22);
+    --acc:#38bdf8; --txt:#f8fafc; --mut:#94a3b8; --win:#22c55e; --loss:#ef4444; --gold:#facc15;
+  }
+  * { box-sizing:border-box; margin:0; padding:0; -webkit-tap-highlight-color:transparent; }
+  html, body {
+    background:var(--bg); color:var(--txt);
+    font-family:-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    min-height:100vh; overscroll-behavior-y:contain;
+  }
+  .topbar {
+    position:sticky; top:0; z-index:20;
+    background:rgba(15,23,42,0.92); backdrop-filter:blur(12px); -webkit-backdrop-filter:blur(12px);
+    border-bottom:1px solid var(--border);
+    padding:10px 14px; padding-top:max(10px, env(safe-area-inset-top));
+    display:flex; align-items:center; justify-content:space-between; gap:8px;
+  }
+  .brand { font-weight:800; font-size:15px; display:flex; align-items:center; gap:6px; }
+  .pill {
+    font-size:11px; font-weight:700; padding:3px 9px; border-radius:999px;
+    background:rgba(34,197,94,0.14); color:#4ade80; border:1px solid rgba(34,197,94,0.35);
+    white-space:nowrap;
+  }
+  .pill.offline { background:rgba(245,158,11,0.14); color:#fbbf24; border-color:rgba(245,158,11,0.35); }
+  .icon-btn {
+    background:#1e293b; color:var(--txt); border:1px solid var(--border);
+    border-radius:10px; padding:6px 10px; font-size:13px; font-weight:700; cursor:pointer;
+  }
+  .page {
+    padding:12px 12px calc(78px + env(safe-area-inset-bottom));
+    max-width:680px; margin:0 auto; display:none; flex-direction:column; gap:10px;
+  }
+  .page.active { display:flex; }
+  .card {
+    background:var(--panel); border:1px solid var(--border); border-radius:16px;
+    padding:13px 14px; box-shadow:0 6px 20px rgba(0,0,0,0.22);
+  }
+  .card-title {
+    font-size:11px; font-weight:800; text-transform:uppercase; letter-spacing:0.4px;
+    color:var(--acc); margin-bottom:8px; display:flex; justify-content:space-between; align-items:center;
+  }
+  .kpi-row { display:grid; grid-template-columns:repeat(2, 1fr); gap:8px; }
+  .kpi-row.three { grid-template-columns:repeat(3, 1fr); }
+  .kpi {
+    background:var(--sub); border:1px solid rgba(148,163,184,0.14);
+    border-radius:12px; padding:9px 10px; text-align:center;
+  }
+  .kpi .k-lbl { font-size:10.5px; color:var(--mut); font-weight:700; }
+  .kpi .k-val { font-size:18px; font-weight:900; margin-top:2px; }
+  .row {
+    display:flex; align-items:center; justify-content:space-between; gap:8px;
+    padding:7px 0; border-bottom:1px solid rgba(148,163,184,0.09); font-size:13px;
+  }
+  .row:last-child { border-bottom:none; }
+  .muted { color:var(--mut); font-size:11.5px; }
+  .badge {
+    font-size:10.5px; font-weight:800; padding:2px 7px; border-radius:999px;
+    background:rgba(56,189,248,0.14); color:var(--acc); border:1px solid rgba(56,189,248,0.3);
+  }
+  .search-bar { display:flex; gap:6px; }
+  input, select {
+    background:var(--sub); color:var(--txt); border:1px solid var(--border);
+    border-radius:11px; padding:9px 11px; font-size:14px; outline:none;
+  }
+  input:focus { border-color:var(--acc); }
+  .btn-main {
+    background:linear-gradient(135deg,#3b82f6,#1d4ed8); color:#fff; border:none;
+    border-radius:11px; padding:9px 14px; font-weight:800; font-size:13px; cursor:pointer;
+  }
+  .btn-danger {
+    background:rgba(239,68,68,0.15); color:#fca5a5; border:1px solid rgba(239,68,68,0.35);
+    border-radius:11px; padding:8px 12px; font-weight:700; font-size:12.5px; cursor:pointer;
+  }
+  .chips { display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; }
+  .chip {
+    background:var(--sub); color:var(--txt); border:1px solid rgba(56,189,248,0.28);
+    border-radius:999px; padding:5px 10px; font-size:11.5px; font-weight:600; cursor:pointer;
+  }
+  .vs-grid { display:grid; grid-template-columns:1fr auto 1fr; gap:6px; align-items:center; text-align:center; }
+  .bottom-nav {
+    position:fixed; left:0; right:0; bottom:0; z-index:30;
+    background:rgba(15,23,42,0.96); backdrop-filter:blur(14px); -webkit-backdrop-filter:blur(14px);
+    border-top:1px solid var(--border);
+    display:grid; grid-template-columns:repeat(4, 1fr);
+    padding:6px 6px max(8px, env(safe-area-inset-bottom));
+  }
+  .nav-btn {
+    background:none; border:none; color:var(--mut); display:flex; flex-direction:column;
+    align-items:center; gap:2px; font-size:10.5px; font-weight:700; padding:5px 2px; cursor:pointer;
+    border-radius:10px;
+  }
+  .nav-btn .ico { font-size:18px; line-height:1.1; }
+  .nav-btn.active { color:var(--acc); background:rgba(56,189,248,0.1); }
+  .copy-id {
+    cursor:pointer; border-radius:6px; padding:1px 5px;
+    border:1px solid transparent; transition:all 0.15s ease;
+    display:inline-flex; align-items:center; gap:3px;
+  }
+  .copy-id:hover, .copy-id:active {
+    color:var(--acc) !important; background:rgba(56,189,248,0.14); border-color:rgba(56,189,248,0.35);
+  }
+  .copy-id.copied {
+    color:#4ade80 !important; background:rgba(34,197,94,0.18) !important; border-color:rgba(34,197,94,0.5) !important;
+  }
+  .copy-toast {
+    position:fixed; left:50%; bottom:calc(74px + env(safe-area-inset-bottom));
+    transform:translateX(-50%) translateY(10px); opacity:0; pointer-events:none;
+    background:rgba(15,23,42,0.96); color:#4ade80; border:1px solid rgba(34,197,94,0.5);
+    border-radius:999px; padding:7px 14px; font-size:12px; font-weight:800;
+    box-shadow:0 8px 24px rgba(0,0,0,0.45); transition:opacity 0.18s ease, transform 0.18s ease; z-index:99;
+    white-space:nowrap;
+  }
+  .copy-toast.show { opacity:1; transform:translateX(-50%) translateY(0); }
+</style>
+<script src="/i18n.js"></script>
+</head>
+<body>
+<div class="topbar">
+  <div class="brand">⚔️ <span>BH Mobile</span></div>
+  <div style="display:flex; align-items:center; gap:6px;">
+    <span id="connPill" class="pill offline">⏳ Verbinde...</span>
+    <button class="icon-btn" onclick="refreshAll(true)" title="Aktualisieren">🔄</button>
+  </div>
+</div>
+
+<section id="tab_profile" class="page active">
+  <div id="profileContent"><div class="card muted">Lade Account-Daten...</div></div>
+</section>
+
+<section id="tab_live" class="page">
+  <div id="liveContent"><div class="card muted">Lade Live-Session...</div></div>
+</section>
+
+<section id="tab_search" class="page">
+  <div class="card">
+    <div class="card-title"><span>🔍 Spieler suchen</span><span class="muted">Name oder ID</span></div>
+    <div class="search-bar">
+      <input id="qInput" style="flex:1; min-width:0;" placeholder="Name (z.B. Scish) oder ID..." onkeydown="if(event.key==='Enter')doSearch()" />
+      <select id="qReg" style="width:76px; padding:9px 6px; font-size:12.5px;">
+        <option value="EU">EU</option><option value="ALL">Alle</option>
+        <option value="US-E">US-E</option><option value="US-W">US-W</option>
+        <option value="SEA">SEA</option><option value="BRZ">BRZ</option>
+      </select>
+      <button class="btn-main" onclick="doSearch()">Los</button>
+    </div>
+    <div id="recentChips" class="chips"></div>
+    <div id="searchMsg" class="muted" style="margin-top:8px; font-weight:700;"></div>
+    <div id="candList" style="margin-top:6px;"></div>
+  </div>
+  <div id="searchResult"></div>
+</section>
+
+<section id="tab_favs" class="page">
+  <div class="card">
+    <div class="card-title"><span>⭐ Favoriten / Rivalen</span><span id="favCount" class="muted">0 / 20</span></div>
+    <div id="favList"></div>
+  </div>
+  <div class="card">
+    <div class="card-title"><span>🧹 Offline-Cache &amp; Speicher</span><span id="storageBadge" class="badge">0 KB</span></div>
+    <div class="muted" style="line-height:1.45; margin-bottom:10px;">
+      Ultraleicht optimiert: max. <b>10 Such-Snapshots</b> &amp; <b>20 Favoriten</b>, keine Bilder im Cache, Polling pausiert automatisch bei gesperrtem Bildschirm.
+    </div>
+    <div style="margin-bottom:10px;">
+      <label class="muted" style="display:block; margin-bottom:4px; font-weight:700;">Optionaler Online-Proxy für unterwegs (außerhalb WLAN):</label>
+      <div style="display:flex; gap:6px;">
+        <input id="extProxyInput" style="flex:1; font-size:12px; padding:7px 9px;" placeholder="https://dein-worker.workers.dev (optional)" />
+        <button class="icon-btn" onclick="saveExtProxy()">OK</button>
+      </div>
+    </div>
+    <div style="display:flex; gap:8px; flex-wrap:wrap;">
+      <button class="btn-danger" onclick="clearAllCaches()">🗑 Cache &amp; Offline-Daten leeren</button>
+    </div>
+    <div id="cacheMsg" class="muted" style="margin-top:7px; color:#4ade80; font-weight:700;"></div>
+  </div>
+</section>
+
+<div id="copyToast" class="copy-toast"></div>
+
+<nav class="bottom-nav">
+  <button id="nav_profile" class="nav-btn active" onclick="switchTab('profile')"><span class="ico">🏠</span><span>Profil</span></button>
+  <button id="nav_live" class="nav-btn" onclick="switchTab('live')"><span class="ico">🎮</span><span>Live</span></button>
+  <button id="nav_search" class="nav-btn" onclick="switchTab('search')"><span class="ico">🔍</span><span>Suche</span></button>
+  <button id="nav_favs" class="nav-btn" onclick="switchTab('favs')"><span class="ico">⭐</span><span>Favoriten</span></button>
+</nav>
+
+<script>
+const LS_DASH = "bh_m_dash_v1";
+const LS_MYAPI = "bh_m_myapi_v1";
+const LS_FAVS = "bh_m_favs_v1";
+const LS_LRU = "bh_m_lru_v1";
+const LS_PROXY = "bh_m_proxy_v1";
+const CLAN_RANKS_DE = { leader: "👑 Anführer", officer: "⭐ Offizier", member: "Mitglied", recruit: "🌱 Rekrut" };
+function clanRankTxt(p) {
+  const r = String((p.clan_details || {}).rank || "").toLowerCase();
+  return r ? ` · ${CLAN_RANKS_DE[r] || esc((p.clan_details || {}).rank)}` : "";
+}
+function clanXpTxt(p) {
+  const d = p.clan_details || {};
+  if (!d.personal_xp) return "";
+  const wk = d.personal_xp_this_week ? ` (+${Number(d.personal_xp_this_week).toLocaleString("de-DE")} diese Woche)` : "";
+  return `<br/><span style="color:#c084fc;">Clan-XP ${Number(d.personal_xp).toLocaleString("de-DE")}${wk}</span>`;
+}
+const LS_KEY = "bh_m_key_v1";
+let PAIRING_NEEDED = false;
+
+// Kopplungs-Code aus dem QR-Code (#k=...) übernehmen und sofort aus der Adresszeile entfernen
+(function capturePairingKey() {
+  try {
+    const m = (location.hash || "").match(/[#&]k=([A-Za-z0-9_-]{16,})/);
+    if (m) {
+      localStorage.setItem(LS_KEY, m[1]);
+      history.replaceState(null, "", location.pathname + location.search);
+    }
+  } catch {}
+})();
+function pairingKey() {
+  try { return localStorage.getItem(LS_KEY) || ""; } catch { return ""; }
+}
+function showPairingNeeded() {
+  PAIRING_NEEDED = true;
+  const el = document.getElementById("connPill");
+  if (el) { el.className = "pill offline"; el.textContent = "🔒 Neu koppeln"; }
+  const msg = document.getElementById("searchMsg");
+  if (msg) msg.textContent = "🔒 Bitte am PC im Tracker (📱 Handy-App) den QR-Code neu scannen.";
+}
+const MAX_LRU = 10;
+const MAX_FAVS = 20;
+
+let ACTIVE_TAB = "profile";
+let DASH = null;
+let MY_API = null;
+let IS_ONLINE = false;
+let POLL_TIMER = null;
+
+function lsRead(key, fallback) {
+  try { const v = localStorage.getItem(key); return v ? JSON.parse(v) : fallback; }
+  catch { return fallback; }
+}
+function lsWrite(key, obj) {
+  try { localStorage.setItem(key, JSON.stringify(obj)); updateStorageInfo(); } catch {}
+}
+function esc(s) {
+  return String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c]));
+}
+let _COPY_TOAST_TMR = null;
+function _fallbackCopyExec(text) {
+  try {
+    const ta = document.createElement("textarea");
+    ta.value = text;
+    ta.setAttribute("readonly", "");
+    ta.style.position = "fixed";
+    ta.style.left = "-9999px";
+    document.body.appendChild(ta);
+    ta.select();
+    ta.setSelectionRange(0, text.length);
+    const ok = document.execCommand("copy");
+    document.body.removeChild(ta);
+    return !!ok;
+  } catch { return false; }
+}
+async function copyIdText(rawId, el, ev) {
+  if (ev) { ev.stopPropagation(); ev.preventDefault(); }
+  const clean = String(rawId || "").replace(/^#/, "").trim();
+  if (!clean) return;
+  let copied = false;
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    try { await navigator.clipboard.writeText(clean); copied = true; } catch {}
+  }
+  if (!copied) copied = _fallbackCopyExec(clean);
+  if (el) {
+    el.classList.add("copied");
+    setTimeout(() => el.classList.remove("copied"), 900);
+  }
+  const t = document.getElementById("copyToast");
+  if (t) {
+    t.textContent = copied ? `📋 ID ${clean} kopiert!` : `ID: ${clean}`;
+    t.classList.add("show");
+    clearTimeout(_COPY_TOAST_TMR);
+    _COPY_TOAST_TMR = setTimeout(() => t.classList.remove("show"), 1600);
+  }
+}
+function fmtTime(ts) {
+  if (!ts) return "-";
+  const d = new Date(ts);
+  return `${String(d.getHours()).padStart(2,"0")}:${String(d.getMinutes()).padStart(2,"0")}`;
+}
+function setConnStatus(online, ts) {
+  IS_ONLINE = online;
+  const el = document.getElementById("connPill");
+  if (!el) return;
+  if (online) {
+    el.className = "pill";
+    el.textContent = "🟢 PC Live";
+  } else if (PAIRING_NEEDED) {
+    el.className = "pill offline";
+    el.textContent = "🔒 Neu koppeln (QR am PC scannen)";
+  } else {
+    el.className = "pill offline";
+    el.textContent = ts ? `🟡 Offline (${fmtTime(ts)})` : "🟡 Offline-Cache";
+  }
+}
+
+function switchTab(tab) {
+  ACTIVE_TAB = tab;
+  ["profile","live","search","favs"].forEach(t => {
+    document.getElementById("tab_" + t).className = "page" + (t === tab ? " active" : "");
+    document.getElementById("nav_" + t).className = "nav-btn" + (t === tab ? " active" : "");
+  });
+  if (tab === "favs") { renderFavs(); updateStorageInfo(); }
+  if (tab === "search") renderRecentChips();
+}
+
+async function fetchJson(url, timeoutMs=6000) {
+  const ctrl = new AbortController();
+  const tid = setTimeout(() => ctrl.abort(), timeoutMs);
+  try {
+    const isLocal = url.startsWith("/");
+    const opts = { signal: ctrl.signal, cache: "no-store" };
+    if (isLocal) opts.headers = { "X-Tracker-Key": pairingKey() };
+    const r = await fetch(url, opts);
+    if (isLocal && r.status === 401) { showPairingNeeded(); throw new Error("Kopplung nötig"); }
+    if (isLocal) PAIRING_NEEDED = false;
+    if (!r.ok) throw new Error("HTTP " + r.status);
+    return await r.json();
+  } finally {
+    clearTimeout(tid);
+  }
+}
+
+async function refreshAll(forceMyApi=false) {
+  try {
+    const d = await fetchJson("/api/mobile/dashboard", 4500);
+    if (d && !d.error) {
+      d._cached_at = Date.now();
+      DASH = d;
+      if (window.I18N && d.ui_language) { I18N.setLang(d.ui_language); try { localStorage.setItem("bh_m_lang", d.ui_language); } catch {} }
+      lsWrite(LS_DASH, d);
+      setConnStatus(true, d._cached_at);
+      renderProfile();
+      renderLive();
+      renderRecentChips();
+      const myBid = d.brawlhalla_id || "";
+      if (myBid && (forceMyApi || !MY_API || (Date.now() - (MY_API._cached_at || 0)) > 180000)) {
+        try {
+          const mp = await fetchJson(`/api/mobile/player?id=${encodeURIComponent(myBid)}${forceMyApi ? '&force=1' : ''}`, 9000);
+          if (mp && mp.status === "profile" && mp.profile) {
+            mp.profile._cached_at = Date.now();
+            MY_API = mp.profile;
+            lsWrite(LS_MYAPI, MY_API);
+            renderProfile();
+          }
+        } catch {}
+      }
+      return;
+    }
+  } catch {}
+  setConnStatus(false, DASH && DASH._cached_at);
+  renderProfile();
+  renderLive();
+  renderRecentChips();
+}
+
+function renderProfile() {
+  const box = document.getElementById("profileContent");
+  if (!DASH && !MY_API) {
+    box.innerHTML = `<div class="card muted">Noch keine Daten im Cache. Öffne die App einmal im selben WLAN wie dein PC-Tracker.</div>`;
+    return;
+  }
+  const profName = (MY_API && MY_API.name) || (DASH && DASH.active_profile) || "Unbekannt";
+  const bid = (MY_API && MY_API.brawlhalla_id) || (DASH && DASH.brawlhalla_id) || "";
+  const rk = (MY_API && MY_API.ranked) || {};
+  const ov = (MY_API && MY_API.overall) || {};
+  const acc = (DASH && DASH.account_stats) || {};
+  const curElo = rk.rating || (DASH && DASH.current_elo) || 0;
+  const peakElo = rk.peak_rating || (DASH && DASH.peak_elo) || curElo;
+  const tier = rk.tier || (DASH && DASH.rank_tier) || (curElo > 0 ? "" : "Unranked");
+  const legends = (MY_API && MY_API.legends && MY_API.legends.length) ? MY_API.legends : [];
+
+  const legHtml = legends.length
+    ? legends.slice(0, 6).map((lg, i) => `
+        <div class="row">
+          <span><b>#${i+1} ${esc(lg.name)}</b> <span class="muted">Lv.${lg.level} · ${lg.games} Sp.</span></span>
+          <span style="font-weight:800; color:${lg.winrate>=50?"#22c55e":"#fca5a5"};">${lg.wins}W/${lg.losses}L (${Number(lg.winrate||0).toFixed(1)}%)</span>
+        </div>`).join("")
+    : `<div class="muted">Tippe oben rechts auf 🔄 um deine offiziellen Legenden-Stats zu laden.</div>`;
+
+  const topMaps = (acc.top_maps || []).slice(0, 4).map(mp => `
+    <div class="row">
+      <span><b>${esc(mp.name)}</b> <span class="muted">(${mp.games} Sp.)</span></span>
+      <span style="font-weight:800; color:${mp.winrate>=50?"#22c55e":"#fca5a5"};">${Number(mp.winrate||0).toFixed(1)} %</span>
+    </div>`).join("");
+
+  box.innerHTML = `
+    <div class="card">
+      <div style="display:flex; justify-content:space-between; align-items:center; gap:8px; flex-wrap:wrap;">
+        <div>
+          <div style="font-size:20px; font-weight:900;">${esc(profName)}</div>
+          <div class="muted" style="margin-top:2px;">
+            ${bid ? `<span class="copy-id" title="ID kopieren" onclick="copyIdText('${esc(bid)}', this, event)">ID #${esc(bid)} 📋</span>` : "Keine ID verknüpft"}
+            ${MY_API && MY_API.level ? ` · Lv. ${MY_API.level}` : ""}
+            ${rk.region ? ` · ${esc(rk.region)}` : ""}
+            ${MY_API && MY_API.clan_name ? ` · 🛡 ${esc(MY_API.clan_name)}${clanRankTxt(MY_API)}` : ""}
+          </div>
+        </div>
+        <div style="text-align:right;">
+          <div style="font-size:21px; font-weight:900; color:var(--gold);">${curElo > 0 ? curElo : "–"}</div>
+          <div class="muted">${esc(tier || "Ranked 1v1")} · Peak ${peakElo || "–"}</div>
+        </div>
+      </div>
+      <div class="kpi-row" style="margin-top:12px;">
+        <div class="kpi">
+          <div class="k-lbl">Account Gesamt</div>
+          <div class="k-val" style="font-size:15px;">${ov.games ? `${ov.games} Sp. (${ov.winrate}%)` : `${acc.total_matches || 0} lokal`}</div>
+        </div>
+        <div class="kpi">
+          <div class="k-lbl">K/D · Ø Schaden</div>
+          <div class="k-val" style="font-size:15px;">${ov.kd_ratio ? `${ov.kd_ratio} · ${ov.avg_dmg || "-"}` : "–"}</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title"><span>🎯 PC-Replay Dominanz</span><span class="muted">${acc.total_matches || 0} Matches (${Number(acc.winrate||0).toFixed(1)}%)</span></div>
+      <div class="kpi-row three">
+        <div class="kpi"><div class="k-lbl">🔥 3:0</div><div class="k-val" style="color:var(--win);">${acc.stock_3_0 || 0}</div></div>
+        <div class="kpi"><div class="k-lbl">💪 2:0</div><div class="k-val" style="color:var(--acc);">${acc.stock_2_0 || 0}</div></div>
+        <div class="kpi"><div class="k-lbl">⚡ 1:0</div><div class="k-val" style="color:var(--gold);">${acc.stock_1_0 || 0}</div></div>
+      </div>
+      <div class="row" style="margin-top:6px;">
+        <span class="muted">Beste Win-Streak</span><b>🔥 ${acc.best_win_streak || 0} in Folge</b>
+      </div>
+      <div class="row">
+        <span class="muted">Gegner-Quits / Ø Dauer</span><b>🚪 ${acc.opp_quits || 0}× · ⏱ ${acc.avg_duration_sec ? Math.floor(acc.avg_duration_sec/60)+":"+String(acc.avg_duration_sec%60).padStart(2,"0") : "-"}</b>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-title"><span>⚔️ Top Legenden (Account)</span></div>
+      ${legHtml}
+    </div>
+
+    ${topMaps ? `<div class="card"><div class="card-title"><span>🗺 Beste Maps (Lokal)</span></div>${topMaps}</div>` : ""}
+  `;
+}
+
+function renderLive() {
+  const box = document.getElementById("liveContent");
+  if (!DASH) {
+    box.innerHTML = `<div class="card muted">Noch keine Session-Daten im Cache.</div>`;
+    return;
+  }
+  const k = DASH.kpis || {};
+  const recent = DASH.recent_matches || [];
+  const rows = recent.length
+    ? recent.map(m => {
+        const out = m.outcome || "OFFEN";
+        const col = out === "WIN" ? "#22c55e" : (out === "LOSS" ? "#ef4444" : "#f59e0b");
+        const st = (m.stocks_me !== null && m.stocks_me !== undefined && m.stocks_opp !== null && m.stocks_opp !== undefined)
+          ? `${m.stocks_me}:${m.stocks_opp}` : "-";
+        const eloTag = (m.opp_elo && m.opp_elo > 0) ? ` · 🏆 ${m.opp_elo}` : "";
+        const qTarget = esc(m.opp_acc_id || m.opponent || "");
+        return `
+          <div class="row" style="cursor:pointer;" onclick="jumpSearch('${qTarget}')">
+            <div>
+              <div><b style="color:${col};">${esc(out)}</b> vs. <b>${esc(m.opponent || "Gegner")}</b></div>
+              <div class="muted">${esc(m.time || "")} · ${esc(m.map_name || "-")} · ${esc(m.opp_legend || "-")}${eloTag}</div>
+            </div>
+            <div style="text-align:right;">
+              <div style="font-weight:800;">${st}</div>
+              <div class="muted" style="color:var(--acc);">🔍 Stats</div>
+            </div>
+          </div>`;
+      }).join("")
+    : `<div class="muted">Noch keine Matches im aktuellen Modus.</div>`;
+
+  box.innerHTML = `
+    <div class="card">
+      <div class="card-title"><span>🎮 Aktive PC-Session (${esc(DASH.active_mode || "Unranked")} 1v1)</span><span class="badge">${esc(DASH.season || "")}</span></div>
+      <div class="kpi-row">
+        <div class="kpi"><div class="k-lbl">Wins / Losses</div><div class="k-val"><span style="color:var(--win);">${k.wins||0}</span> / <span style="color:var(--loss);">${k.losses||0}</span></div></div>
+        <div class="kpi"><div class="k-lbl">Winrate &amp; Netto</div><div class="k-val" style="font-size:15px; color:var(--gold);">${esc(k.winrate_str || "0.0 %")}</div></div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-title"><span>📜 Letzte Matches (Tippen = Gegner-Stats)</span></div>
+      ${rows}
+    </div>
+  `;
+}
+
+function renderRecentChips() {
+  const el = document.getElementById("recentChips");
+  if (!el) return;
+  const opps = (DASH && DASH.recent_opponents) || [];
+  if (!opps.length) { el.innerHTML = ""; return; }
+  el.innerHTML = opps.slice(0, 8).map(op => {
+    const q = esc(op.acc_id || op.name || "");
+    return `<button class="chip" onclick="jumpSearch('${q}')">${esc(op.name)} <span class="muted">(${op.wins}W/${op.losses}L)</span></button>`;
+  }).join("");
+}
+
+function jumpSearch(q) {
+  if (!q) return;
+  switchTab("search");
+  document.getElementById("qInput").value = q;
+  doSearch();
+}
+
+function saveLruSearch(profile, h2h) {
+  if (!profile || !profile.brawlhalla_id) return;
+  let list = lsRead(LS_LRU, []);
+  list = list.filter(x => String(x.profile && x.profile.brawlhalla_id) !== String(profile.brawlhalla_id));
+  list.unshift({ cached_at: Date.now(), profile, h2h: h2h || null });
+  if (list.length > MAX_LRU) list = list.slice(0, MAX_LRU);
+  lsWrite(LS_LRU, list);
+}
+
+function findInLru(q) {
+  const low = String(q || "").trim().toLowerCase().replace(/^#/, "");
+  const list = lsRead(LS_LRU, []);
+  return list.find(x =>
+    x.profile && (
+      String(x.profile.brawlhalla_id) === low ||
+      String(x.profile.name || "").toLowerCase() === low
+    )
+  ) || null;
+}
+
+async function doSearch() {
+  const q = (document.getElementById("qInput").value || "").trim();
+  const reg = (document.getElementById("qReg").value || "EU").trim();
+  const msg = document.getElementById("searchMsg");
+  const cands = document.getElementById("candList");
+  const out = document.getElementById("searchResult");
+  if (!q) { msg.textContent = "Bitte Name oder ID eingeben."; return; }
+  msg.style.color = "var(--acc)";
+  msg.textContent = `⏳ Suche '${q}'...`;
+  cands.innerHTML = "";
+
+  try {
+    const extBase = (localStorage.getItem(LS_PROXY) || "").trim().replace(/\/+$/, "");
+    let resp = null;
+    try {
+      resp = await fetchJson(`/api/mobile/search?q=${encodeURIComponent(q)}&region=${encodeURIComponent(reg)}`, 8500);
+    } catch (localErr) {
+      if (extBase) {
+        resp = await fetchJson(`${extBase}/api/mobile/search?q=${encodeURIComponent(q)}&region=${encodeURIComponent(reg)}`, 8500);
+      } else {
+        throw localErr;
+      }
+    }
+    if (resp && resp.status === "profile" && resp.profile) {
+      msg.style.color = "#4ade80";
+      msg.textContent = `✅ ${resp.profile.name} (ID #${resp.profile.brawlhalla_id})`;
+      saveLruSearch(resp.profile, resp.h2h);
+      renderSearchedProfile(resp.profile, resp.h2h, false);
+      return;
+    }
+    if (resp && resp.status === "candidates" && (resp.candidates || []).length) {
+      msg.style.color = "var(--acc)";
+      msg.textContent = `${resp.candidates.length} Treffer – bitte antippen:`;
+      out.innerHTML = "";
+      cands.innerHTML = resp.candidates.map(c => `
+        <div class="row" style="cursor:pointer;" onclick="loadPlayerById('${esc(c.brawlhalla_id)}')">
+          <div><b>${esc(c.name)}</b> <span class="muted">(<span class="copy-id" title="ID kopieren" onclick="copyIdText('${esc(c.brawlhalla_id)}', this, event)">#${esc(c.brawlhalla_id)}</span> · ${esc(c.region||"-")})</span></div>
+          <div style="color:var(--gold); font-weight:800;">🏆 ${c.rating||0} · ${esc(c.tier||"")}</div>
+        </div>`).join("");
+      return;
+    }
+    msg.style.color = "#f87171";
+    msg.textContent = (resp && resp.message) || "Kein Spieler gefunden.";
+    out.innerHTML = "";
+  } catch {
+    const cached = findInLru(q);
+    if (cached) {
+      msg.style.color = "#fbbf24";
+      msg.textContent = `🟡 Offline-Cache geladen (Stand ${fmtTime(cached.cached_at)})`;
+      renderSearchedProfile(cached.profile, cached.h2h, true);
+    } else {
+      msg.style.color = "#f87171";
+      msg.textContent = "Offline: Keine Verbindung zum PC-Tracker und kein Cache-Eintrag für diese Suche.";
+      out.innerHTML = "";
+    }
+  }
+}
+
+async function loadPlayerById(bid) {
+  const msg = document.getElementById("searchMsg");
+  const cands = document.getElementById("candList");
+  msg.style.color = "var(--acc)";
+  msg.textContent = `⏳ Lade ID #${bid}...`;
+  cands.innerHTML = "";
+  try {
+    const resp = await fetchJson(`/api/mobile/player?id=${encodeURIComponent(bid)}`, 8500);
+    if (resp && resp.status === "profile" && resp.profile) {
+      msg.style.color = "#4ade80";
+      msg.textContent = `✅ ${resp.profile.name} (ID #${resp.profile.brawlhalla_id})`;
+      saveLruSearch(resp.profile, resp.h2h);
+      renderSearchedProfile(resp.profile, resp.h2h, false);
+      return;
+    }
+    msg.style.color = "#f87171";
+    msg.textContent = (resp && resp.message) || "Fehler beim Laden.";
+  } catch {
+    const cached = findInLru(bid);
+    if (cached) {
+      msg.style.color = "#fbbf24";
+      msg.textContent = `🟡 Offline-Cache (Stand ${fmtTime(cached.cached_at)})`;
+      renderSearchedProfile(cached.profile, cached.h2h, true);
+    } else {
+      msg.style.color = "#f87171";
+      msg.textContent = "Offline: Spieler noch nicht im Cache.";
+    }
+  }
+}
+
+function isFav(bid) {
+  return lsRead(LS_FAVS, []).some(f => String(f.id) === String(bid));
+}
+
+function toggleFav(bid, name, rating, tier, region) {
+  let favs = lsRead(LS_FAVS, []);
+  const exists = favs.some(f => String(f.id) === String(bid));
+  if (exists) {
+    favs = favs.filter(f => String(f.id) !== String(bid));
+  } else {
+    favs.unshift({ id: String(bid), name: String(name), rating: Number(rating||0), tier: String(tier||""), region: String(region||"") });
+    if (favs.length > MAX_FAVS) favs = favs.slice(0, MAX_FAVS);
+  }
+  lsWrite(LS_FAVS, favs);
+  const btn = document.getElementById("favToggleBtn");
+  if (btn) btn.textContent = exists ? "☆ Favorit" : "⭐ Gespeichert";
+  renderFavs();
+}
+
+function renderSearchedProfile(p, h2h, fromCache) {
+  const out = document.getElementById("searchResult");
+  const rk = p.ranked || {};
+  const ov = p.overall || {};
+  const h = h2h || { games:0, wins:0, losses:0 };
+  const fav = isFav(p.brawlhalla_id);
+
+  let cmpHtml = "";
+  const myElo = (MY_API && MY_API.ranked && MY_API.ranked.rating) || (DASH && DASH.current_elo) || 0;
+  const myName = (MY_API && MY_API.name) || (DASH && DASH.active_profile) || "Du";
+  if (myElo > 0 && rk.rating > 0 && String(p.brawlhalla_id) !== String((MY_API && MY_API.brawlhalla_id) || (DASH && DASH.brawlhalla_id) || "")) {
+    const diff = myElo - rk.rating;
+    const diffStr = (diff >= 0 ? "+" : "") + diff;
+    const diffCol = diff >= 0 ? "#22c55e" : "#f87171";
+    cmpHtml = `
+      <div class="card">
+        <div class="card-title"><span>⚔️ Direkt-Vergleich (Du vs. ${esc(p.name)})</span></div>
+        <div class="vs-grid">
+          <div><div class="muted">${esc(myName)}</div><div style="font-size:19px;font-weight:900;color:var(--gold);">${myElo}</div></div>
+          <div><span class="badge" style="color:${diffCol}; border-color:${diffCol};">${diffStr} Elo</span></div>
+          <div><div class="muted">${esc(p.name)}</div><div style="font-size:19px;font-weight:900;color:var(--gold);">${rk.rating}</div></div>
+        </div>
+      </div>`;
+  }
+
+  const fmtMobTime = (sec) => {
+    const s = Number(sec || 0);
+    if (s <= 0) return "–";
+    const h = Math.floor(s / 3600), m = Math.round((s % 3600) / 60);
+    return h > 0 ? `${h}h ${String(m).padStart(2, "0")}m` : `${m}m`;
+  };
+  const legs = (p.legends || []).slice(0, 6).map((lg, i) => `
+    <div class="row">
+      <span><b>#${i+1} ${esc(lg.name)}</b> <span class="muted">Lv.${lg.level} · ${lg.games} Sp.</span></span>
+      <span style="font-weight:800; color:${lg.winrate>=50?"#22c55e":"#fca5a5"};">${lg.wins}W/${lg.losses}L (${Number(lg.winrate||0).toFixed(1)}%)</span>
+    </div>`).join("") || `<div class="muted">Keine Legenden-Daten.</div>`;
+  const weps = (p.weapons || []).slice(0, 6).map((w, i) => `
+    <div class="row">
+      <span><b>#${i+1} ${esc(w.name)}</b> <span class="muted">${fmtMobTime(w.time_held_sec)} (${Number(w.time_share||0).toFixed(1)}%)</span></span>
+      <span style="font-weight:700; color:var(--accent);">${Number(w.dmg_per_min||0)>0?`${Number(w.dmg_per_min).toFixed(0)} Dmg/m · `:""}${Number(w.kos||0)} KOs</span>
+    </div>`).join("");
+  const wepsCardHtml = weps ? `
+    <div class="card">
+      <div class="card-title"><span>⚔️ Top-Waffen (Account)</span></div>
+      ${weps}
+    </div>` : "";
+
+  out.innerHTML = `
+    <div class="card">
+      <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:8px;">
+        <div>
+          <div style="font-size:19px; font-weight:900;">${esc(p.name)}</div>
+          <div class="muted"><span class="copy-id" title="ID kopieren" onclick="copyIdText('${esc(p.brawlhalla_id)}', this, event)">ID #${esc(p.brawlhalla_id)} 📋</span> ${p.level?`· Lv.${p.level}`:""} ${rk.region?`· ${esc(rk.region)}`:""} ${p.clan_name?`· <span style="color:#c084fc; font-weight:700;">🛡 ${esc(p.clan_name)}${clanRankTxt(p)}</span>`:""}${clanXpTxt(p)}</div>
+        </div>
+        <button id="favToggleBtn" class="icon-btn" style="font-size:11.5px; color:var(--gold);"
+                onclick="toggleFav('${esc(p.brawlhalla_id)}','${esc(p.name)}',${Number(rk.rating||0)},'${esc(rk.tier||"")}','${esc(rk.region||"")}')">
+          ${fav ? "⭐ Gespeichert" : "☆ Favorit"}
+        </button>
+      </div>
+      <div class="kpi-row" style="margin-top:10px;">
+        <div class="kpi"><div class="k-lbl">Ranked 1v1</div><div class="k-val" style="font-size:16px; color:var(--gold);">${rk.rating>0 ? `${rk.rating} (${esc(rk.tier)})` : "Unranked"}</div></div>
+        <div class="kpi"><div class="k-lbl">${Number(rk.rating || 0) > 0 ? "Peak / Bilanz" : "Allgemeine Bilanz"}</div><div class="k-val" style="font-size:15px;">${Number(rk.rating || 0) > 0 ? `${rk.peak_rating||"–"} · ${rk.games>0?`${rk.wins}W/${rk.losses}L`:"0 Sp."}` : (ov.games>0?`${ov.wins}W / ${ov.losses}L`:"0 Sp.")}</div></div>
+        <div class="kpi"><div class="k-lbl">Gesamt-Account</div><div class="k-val" style="font-size:15px;">${ov.games||0} Sp. (${ov.winrate||0}%)</div></div>
+        <div class="kpi"><div class="k-lbl">Head-to-Head</div><div class="k-val" style="font-size:15px; color:#c084fc;">${h.games>0?`${h.wins}W / ${h.losses}L`:"0 Sp."}</div></div>
+      </div>
+    </div>
+    ${cmpHtml}
+    <div class="card">
+      <div class="card-title"><span>📊 Kampf-Stats</span></div>
+      <div class="row"><span class="muted">KOs / Falls (K/D)</span><b>${ov.kos||0} / ${ov.falls||0} (${ov.kd_ratio||0})</b></div>
+      <div class="row"><span class="muted">Ø Schaden pro Spiel</span><b>${ov.avg_dmg||"-"}</b></div>
+      <div class="row"><span class="muted">Match-Spielzeit</span><b>${ov.hours_played?ov.hours_played+" Std.":"-"}</b></div>
+    </div>
+    <div class="card">
+      <div class="card-title"><span>⚔️ Top Legenden</span></div>
+      ${legs}
+    </div>
+    ${wepsCardHtml}
+  `;
+}
+
+function renderFavs() {
+  const favs = lsRead(LS_FAVS, []);
+  const cnt = document.getElementById("favCount");
+  if (cnt) cnt.textContent = `${favs.length} / ${MAX_FAVS}`;
+  const box = document.getElementById("favList");
+  if (!box) return;
+  if (!favs.length) {
+    box.innerHTML = `<div class="muted">Noch keine Favoriten. Tippe bei einem gesuchten Spieler auf „☆ Favorit“.</div>`;
+    return;
+  }
+  box.innerHTML = favs.map(f => `
+    <div class="row">
+      <div style="cursor:pointer; flex:1;" onclick="jumpSearch('${esc(f.id)}')">
+        <b>${esc(f.name)}</b> <span class="muted">(<span class="copy-id" title="ID kopieren" onclick="copyIdText('${esc(f.id)}', this, event)">#${esc(f.id)}</span> · ${esc(f.region||"-")})</span>
+        <div style="font-size:12px; color:var(--gold); font-weight:700;">🏆 ${f.rating||0} Elo ${f.tier?`· ${esc(f.tier)}`:""}</div>
+      </div>
+      <button class="icon-btn" style="padding:5px 8px; font-size:11px;" onclick="toggleFav('${esc(f.id)}','',0,'','')">✕</button>
+    </div>`).join("");
+}
+
+function updateStorageInfo() {
+  let bytes = 0;
+  for (let i = 0; i < localStorage.length; i++) {
+    const k = localStorage.key(i);
+    if (k && k.startsWith("bh_m_") && k !== LS_KEY) {
+      bytes += (k.length + (localStorage.getItem(k) || "").length) * 2;
+    }
+  }
+  const kb = (bytes / 1024).toFixed(1);
+  const el = document.getElementById("storageBadge");
+  if (el) el.textContent = `${kb} KB belegt`;
+}
+
+function saveExtProxy() {
+  const val = (document.getElementById("extProxyInput").value || "").trim();
+  if (val) localStorage.setItem(LS_PROXY, val); else localStorage.removeItem(LS_PROXY);
+  document.getElementById("cacheMsg").textContent = val ? "Proxy-URL gespeichert." : "Proxy-URL entfernt.";
+  updateStorageInfo();
+}
+
+async function clearAllCaches() {
+  Object.keys(localStorage).forEach(k => {
+    if (k.startsWith("bh_m_") && k !== LS_KEY) localStorage.removeItem(k);
+  });
+  if ("caches" in window) {
+    const ks = await caches.keys();
+    await Promise.all(ks.map(k => caches.delete(k)));
+  }
+  DASH = null; MY_API = null;
+  renderFavs(); renderProfile(); renderLive(); updateStorageInfo();
+  document.getElementById("cacheMsg").textContent = "✅ Offline-Cache & Daten geleert (0 KB) – QR-Kopplung bleibt erhalten.";
+}
+
+function startSmartPolling() {
+  if (POLL_TIMER) clearInterval(POLL_TIMER);
+  POLL_TIMER = setInterval(() => {
+    if (document.visibilityState === "visible" && (ACTIVE_TAB === "live" || ACTIVE_TAB === "profile")) {
+      refreshAll(false);
+    }
+  }, 6000);
+}
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState === "visible") refreshAll(false);
+});
+
+if ("serviceWorker" in navigator) {
+  navigator.serviceWorker.register("/sw.js").catch(() => {});
+}
+
+DASH = lsRead(LS_DASH, null);
+MY_API = lsRead(LS_MYAPI, null);
+try { if (window.I18N) I18N.setLang(localStorage.getItem("bh_m_lang") || (DASH && DASH.ui_language) || "de"); } catch {}
+const savedProxy = localStorage.getItem(LS_PROXY) || "";
+if (document.getElementById("extProxyInput")) document.getElementById("extProxyInput").value = savedProxy;
+renderProfile();
+renderLive();
+renderRecentChips();
+renderFavs();
+updateStorageInfo();
+refreshAll(false);
+startSmartPolling();
+</script>
+</body>
+</html>

@@ -1,0 +1,26 @@
+<!-- Archiviert in v0.89 – Handy-Elemente aus app/ui/index.html -->
+
+      <button class="nt-ctrl-btn icon-only" onclick="openMobileModal()" title="Handy-App (PWA) & QR-Code-Kopplung">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="6" y="2" width="12" height="20" rx="2"/><line x1="12" y1="18" x2="12.01" y2="18"/>
+        </svg>
+        <span id="mobDotNew" class="srv-dot" style="position:absolute; top:5px; right:5px;"></span>
+      </button>
+
+
+
+      <button style="color:#4ade80;" onclick="openMobileModal()" title="Handy-App (PWA) & QR-Code-Kopplung öffnen">📱 Handy</button>
+
+
+<div id="mobileModal" class="modal-backdrop" onclick="if(event.target===this)closeModal('mobileModal')">
+  <div class="modal-card" style="max-width: 560px;">
+    <div class="modal-hdr">
+      <div style="display:flex; align-items:center; gap:8px;">
+        <span style="font-weight:800; font-size:16px;">📱 Handy-App &amp; QR-Kopplung</span>
+        <span id="mobStatusBadge" class="ver-badge">Aus</span>
+      </div>
+      <button onclick="closeModal('mobileModal')">✕</button>
+    </div>
+    <div id="mobileModalBody" style="display:flex; flex-direction:column; gap:12px; font-size:12.5px;"></div>
+  </div>
+</div>

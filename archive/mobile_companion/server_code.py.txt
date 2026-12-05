@@ -1,0 +1,569 @@
+# Archiviert in v0.89 – Handy-App (PWA) Backend aus brawlhalla_live_tracker.py
+# Zum Reaktivieren die Blöcke an den alten Stellen wieder einsetzen.
+
+# ---- QR-Generator, PWA-Assets, MobileCompanionServer (Modulebene) ----
+# ================= HANDY-APP (HYBRID PWA + PC-COMPANION + PURE-PYTHON QR) =================
+_QR_V_PARAMS = {
+    1: (21, 19, 7, []),
+    2: (25, 34, 10, [6, 18]),
+    3: (29, 55, 15, [6, 22]),
+    4: (33, 80, 20, [6, 26]),
+    5: (37, 108, 26, [6, 30]),
+}
+
+def _qr_gf_mul(x, y):
+    r = 0
+    while y:
+        if y & 1:
+            r ^= x
+        x <<= 1
+        if x & 0x100:
+            x ^= 0x11D
+        y >>= 1
+    return r
+
+def _qr_rs_gen_poly(deg):
+    g = [1]
+    for i in range(deg):
+        a = 1
+        for _ in range(i):
+            a = _qr_gf_mul(a, 2)
+        ng = [0] * (len(g) + 1)
+        for j, c in enumerate(g):
+            ng[j] ^= c
+            ng[j + 1] ^= _qr_gf_mul(c, a)
+        g = ng
+    return g
+
+def _qr_rs_encode(data, ecc_len):
+    gen = _qr_rs_gen_poly(ecc_len)
+    rem = list(data) + [0] * ecc_len
+    for i in range(len(data)):
+        coef = rem[i]
+        if coef != 0:
+            for j in range(1, len(gen)):
+                rem[i + j] ^= _qr_gf_mul(gen[j], coef)
+    return rem[len(data):]
+
+def _qr_format_bits(ecc_lvl_bits, mask_id):
+    data = (ecc_lvl_bits << 3) | mask_id
+    rem = data << 10
+    for i in range(4, -1, -1):
+        if rem & (1 << (i + 10)):
+            rem ^= (0x537 << i)
+    return ((data << 10) | rem) ^ 0x5412
+
+def generate_qr_matrix(text):
+    raw = str(text or "").encode("utf-8")
+    ver = None
+    for v in range(1, 6):
+        _, dcw, _, _ = _QR_V_PARAMS[v]
+        if (4 + 8 + len(raw) * 8) <= dcw * 8:
+            ver = v
+            break
+    if ver is None:
+        return None
+
+    size, dcw, ecc_len, aligns = _QR_V_PARAMS[ver]
+    bits = []
+    def push_bits(val, n):
+        for i in range(n - 1, -1, -1):
+            bits.append((val >> i) & 1)
+
+    push_bits(0b0100, 4)
+    push_bits(len(raw), 8)
+    for b in raw:
+        push_bits(b, 8)
+    push_bits(0, min(4, dcw * 8 - len(bits)))
+    while len(bits) % 8 != 0:
+        bits.append(0)
+    codewords = []
+    for i in range(0, len(bits), 8):
+        vb = 0
+        for b in bits[i:i+8]:
+            vb = (vb << 1) | b
+        codewords.append(vb)
+    pad_bytes = [0xEC, 0x11]
+    pi = 0
+    while len(codewords) < dcw:
+        codewords.append(pad_bytes[pi % 2])
+        pi += 1
+
+    all_cw = codewords + _qr_rs_encode(codewords, ecc_len)
+    stream = [(cw >> i) & 1 for cw in all_cw for i in range(7, -1, -1)]
+
+    mat = [[0] * size for _ in range(size)]
+    is_func = [[False] * size for _ in range(size)]
+
+    def set_fn(r, c, val):
+        if 0 <= r < size and 0 <= c < size:
+            mat[r][c] = 1 if val else 0
+            is_func[r][c] = True
+
+    def draw_finder(r0, c0):
+        for dr in range(-1, 8):
+            for dc in range(-1, 8):
+                r, c = r0 + dr, c0 + dc
+                if 0 <= r < size and 0 <= c < size:
+                    if not (0 <= dr <= 6 and 0 <= dc <= 6):
+                        set_fn(r, c, 0)
+                    else:
+                        dark = (dr in (0, 6) or dc in (0, 6) or (2 <= dr <= 4 and 2 <= dc <= 4))
+                        set_fn(r, c, 1 if dark else 0)
+
+    draw_finder(0, 0)
+    draw_finder(0, size - 7)
+    draw_finder(size - 7, 0)
+    for i in range(8, size - 8):
+        set_fn(6, i, 1 if (i % 2 == 0) else 0)
+        set_fn(i, 6, 1 if (i % 2 == 0) else 0)
+    for ar in aligns:
+        for ac in aligns:
+            if is_func[ar][ac]:
+                continue
+            for dr in range(-2, 3):
+                for dc in range(-2, 3):
+                    set_fn(ar + dr, ac + dc, 1 if (max(abs(dr), abs(dc)) != 1) else 0)
+    for i in range(9):
+        if not is_func[8][i]:
+            set_fn(8, i, 0)
+        if not is_func[i][8]:
+            set_fn(i, 8, 0)
+    for i in range(8):
+        set_fn(8, size - 1 - i, 0)
+        set_fn(size - 1 - i, 8, 0)
+    set_fn(4 * ver + 9, 8, 1)
+
+    idx = 0
+    upward = True
+    col = size - 1
+    while col > 0:
+        if col == 6:
+            col -= 1
+        rows = range(size - 1, -1, -1) if upward else range(size)
+        for r in rows:
+            for dc in (0, -1):
+                c = col + dc
+                if not is_func[r][c]:
+                    mat[r][c] = stream[idx] if idx < len(stream) else 0
+                    idx += 1
+        upward = not upward
+        col -= 2
+
+    mask_fns = [
+        lambda r, c: (r + c) % 2 == 0,
+        lambda r, c: r % 2 == 0,
+        lambda r, c: c % 3 == 0,
+        lambda r, c: (r + c) % 3 == 0,
+        lambda r, c: ((r // 2) + (c // 3)) % 2 == 0,
+        lambda r, c: ((r * c) % 2 + (r * c) % 3) == 0,
+        lambda r, c: (((r * c) % 2) + ((r * c) % 3)) % 2 == 0,
+        lambda r, c: (((r + c) % 2) + ((r * c) % 3)) % 2 == 0,
+    ]
+    tl_coords = [
+        (8, 0), (8, 1), (8, 2), (8, 3), (8, 4), (8, 5), (8, 7), (8, 8),
+        (7, 8), (5, 8), (4, 8), (3, 8), (2, 8), (1, 8), (0, 8)
+    ]
+    other_coords = [
+        (size - 1, 8), (size - 2, 8), (size - 3, 8), (size - 4, 8),
+        (size - 5, 8), (size - 6, 8), (size - 7, 8),
+        (8, size - 8), (8, size - 7), (8, size - 6), (8, size - 5),
+        (8, size - 4), (8, size - 3), (8, size - 2), (8, size - 1)
+    ]
+
+    def penalty(grid):
+        sc = 0
+        for r in range(size):
+            run = 1
+            for c in range(1, size):
+                if grid[r][c] == grid[r][c - 1]:
+                    run += 1
+                    sc += 3 if run == 5 else (1 if run > 5 else 0)
+                else:
+                    run = 1
+        for c in range(size):
+            run = 1
+            for r in range(1, size):
+                if grid[r][c] == grid[r - 1][c]:
+                    run += 1
+                    sc += 3 if run == 5 else (1 if run > 5 else 0)
+                else:
+                    run = 1
+        for r in range(size - 1):
+            for c in range(size - 1):
+                v0 = grid[r][c]
+                if v0 == grid[r][c + 1] == grid[r + 1][c] == grid[r + 1][c + 1]:
+                    sc += 3
+        dark = sum(sum(row) for row in grid)
+        sc += (abs((dark * 100 // (size * size)) - 50) // 5) * 10
+        return sc
+
+    best_grid, best_sc = None, 10**9
+    for mid, mfn in enumerate(mask_fns):
+        g = [row[:] for row in mat]
+        for r in range(size):
+            for c in range(size):
+                if not is_func[r][c] and mfn(r, c):
+                    g[r][c] ^= 1
+        fb = _qr_format_bits(0b01, mid)
+        for i in range(15):
+            bit = (fb >> (14 - i)) & 1
+            r1, c1 = tl_coords[i]
+            r2, c2 = other_coords[i]
+            g[r1][c1] = bit
+            g[r2][c2] = bit
+        sc = penalty(g)
+        if sc < best_sc:
+            best_sc, best_grid = sc, g
+    return best_grid
+
+def generate_qr_svg(text):
+    grid = generate_qr_matrix(text)
+    if not grid:
+        return ""
+    n = len(grid)
+    q = 3
+    total = n + 2 * q
+    parts = []
+    for r in range(n):
+        for c in range(n):
+            if grid[r][c]:
+                parts.append(f"M{c+q},{r+q}h1v1h-1z")
+    d = "".join(parts)
+    return (
+        f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {total} {total}" '
+        f'shape-rendering="crispEdges" style="width:196px;height:196px;border-radius:12px;display:block;">'
+        f'<rect width="{total}" height="{total}" fill="#ffffff"/>'
+        f'<path d="{d}" fill="#0f172a"/>'
+        f'</svg>'
+    )
+
+def detect_lan_ips():
+    ips = []
+    try:
+        s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        s.settimeout(0.3)
+        s.connect(("8.8.8.8", 80))
+        primary = s.getsockname()[0]
+        s.close()
+        if primary and not primary.startswith("127."):
+            ips.append(primary)
+    except Exception:
+        pass
+    try:
+        for res in socket.getaddrinfo(socket.gethostname(), None, socket.AF_INET):
+            ip = res[4][0]
+            if ip and not ip.startswith("127.") and not ip.startswith("169.254.") and ip not in ips:
+                ips.append(ip)
+    except Exception:
+        pass
+    if not ips:
+        ips.append("127.0.0.1")
+    return ips
+
+
+MOBILE_ICON_SVG = (
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">'
+    '<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1">'
+    '<stop offset="0%" stop-color="#0f172a"/><stop offset="100%" stop-color="#1d4ed8"/>'
+    '</linearGradient></defs>'
+    '<rect width="128" height="128" rx="28" fill="url(#g)"/>'
+    '<rect x="6" y="6" width="116" height="116" rx="24" fill="none" stroke="#38bdf8" stroke-width="4" opacity="0.7"/>'
+    '<text x="64" y="82" text-anchor="middle" font-family="Segoe UI,Arial,sans-serif" font-size="60" font-weight="900" fill="#f8fafc">⚔</text>'
+    '</svg>'
+)
+
+MOBILE_MANIFEST_JSON = json.dumps({
+    "name": "Brawlhalla Live-Tracker",
+    "short_name": "BH Tracker",
+    "start_url": "/",
+    "display": "standalone",
+    "background_color": "#0b1120",
+    "theme_color": "#0f172a",
+    "icons": [
+        {"src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable"}
+    ]
+}, ensure_ascii=False)
+
+MOBILE_SW_JS = _read_ui_asset("mobile_sw.js")
+
+MOBILE_PWA_HTML = _read_ui_asset("mobile_pwa.html")
+
+
+class MobileCompanionServer:
+    """Ultraleichter lokaler HTTP-Server (Stdlib) für die Hybrid-Handy-PWA + QR-Kopplung."""
+    def __init__(self, app):
+        self._app = app
+        self._server = None
+        self._thread = None
+        self.running = False
+        self.port = 8765
+        self._lock = threading.Lock()
+
+    def start(self, preferred_port=8765):
+        with self._lock:
+            if self.running and self._server is not None:
+                return True, self.port
+            app_ref = self._app
+
+            class _Handler(BaseHTTPRequestHandler):
+                def log_message(self, format, *args):
+                    pass
+
+                def _send_bytes(self, status, ctype, data_bytes, cache_hdr="no-store"):
+                    try:
+                        self.send_response(status)
+                        self.send_header("Content-Type", ctype)
+                        self.send_header("Content-Length", str(len(data_bytes)))
+                        self.send_header("Cache-Control", cache_hdr)
+                        self.send_header("X-Content-Type-Options", "nosniff")
+                        self.end_headers()
+                        self.wfile.write(data_bytes)
+                    except (ConnectionResetError, BrokenPipeError, ConnectionAbortedError, OSError):
+                        pass
+
+                def _send_json(self, obj, status=200):
+                    raw = json.dumps(obj, ensure_ascii=False).encode("utf-8")
+                    self._send_bytes(status, "application/json; charset=utf-8", raw)
+
+                def do_GET(self):
+                    parsed = urllib.parse.urlparse(self.path)
+                    path = parsed.path
+                    qs = urllib.parse.parse_qs(parsed.query)
+                    try:
+                        if path in ("/", "/index.html"):
+                            self._send_bytes(200, "text/html; charset=utf-8", MOBILE_PWA_HTML.encode("utf-8"), "no-cache")
+                        elif path == "/manifest.webmanifest":
+                            self._send_bytes(200, "application/manifest+json; charset=utf-8", MOBILE_MANIFEST_JSON.encode("utf-8"), "public, max-age=3600")
+                        elif path == "/sw.js":
+                            self._send_bytes(200, "application/javascript; charset=utf-8", MOBILE_SW_JS.encode("utf-8"), "no-cache")
+                        elif path == "/i18n.js":
+                            self._send_bytes(200, "application/javascript; charset=utf-8", I18N_JS.encode("utf-8"), "public, max-age=300")
+                        elif path == "/icon.svg":
+                            self._send_bytes(200, "image/svg+xml; charset=utf-8", MOBILE_ICON_SVG.encode("utf-8"), "public, max-age=86400")
+                        elif path.startswith("/api/") and not app_ref.check_mobile_token(
+                                self.headers.get("X-Tracker-Key", "") or (qs.get("k", [""])[0] or "")):
+                            # Kopplungs-Schutz: Ohne den Code aus dem QR-Code gibt es keine Daten
+                            self._send_json({"error": "pairing_required",
+                                             "message": "Bitte den QR-Code im Tracker am PC neu scannen."}, status=401)
+                        elif path == "/api/mobile/dashboard":
+                            raw_bytes = app_ref.build_mobile_dashboard_payload(as_json_bytes=True)
+                            self._send_bytes(200, "application/json; charset=utf-8", raw_bytes)
+                        elif path == "/api/mobile/search":
+                            q = (qs.get("q", [""])[0] or "").strip()
+                            reg = (qs.get("region", ["EU"])[0] or "EU").strip()
+                            frc = (qs.get("force", ["0"])[0] or "0") == "1"
+                            self._send_json(app_ref.search_player_stats(q, reg, force_refresh=frc))
+                        elif path == "/api/mobile/player":
+                            bid = (qs.get("id", [""])[0] or "").strip()
+                            frc = (qs.get("force", ["0"])[0] or "0") == "1"
+                            self._send_json(app_ref.load_player_profile_by_id(bid, force_refresh=frc))
+                        else:
+                            self._send_json({"error": "Not found"}, status=404)
+                    except Exception as ex:
+                        self._send_json({"error": str(ex)}, status=500)
+
+            class _ReusableHTTPServer(ThreadingHTTPServer):
+                allow_reuse_address = not sys.platform.startswith("win")
+                daemon_threads = True
+                def server_bind(self):
+                    if sys.platform.startswith("win") and hasattr(socket, "SO_EXCLUSIVEADDRUSE"):
+                        try:
+                            self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_EXCLUSIVEADDRUSE, 1)
+                        except OSError:
+                            pass
+                    super().server_bind()
+
+            chosen_port = int(preferred_port or 8765)
+            last_err = None
+            for p in range(chosen_port, chosen_port + 11):
+                try:
+                    srv = _ReusableHTTPServer(("0.0.0.0", p), _Handler)
+                    self._server = srv
+                    self.port = p
+                    self.running = True
+                    self._thread = threading.Thread(target=srv.serve_forever, kwargs={"poll_interval": 0.4}, daemon=True)
+                    self._thread.start()
+                    return True, p
+                except OSError as oe:
+                    last_err = oe
+                    continue
+            self.running = False
+            return False, str(last_err or "Port belegt")
+
+    def stop(self):
+        with self._lock:
+            self.running = False
+            srv = self._server
+            self._server = None
+            if srv is not None:
+                try:
+                    srv.shutdown()
+                    srv.server_close()
+                except Exception:
+                    pass
+
+
+
+
+
+# ---- JS-Bridge-Methoden ----
+    def get_mobile_server_info(self):
+        return self._app.get_mobile_server_info()
+
+    def set_mobile_server_enabled(self, enabled):
+        return self._app.set_mobile_server_enabled(bool(enabled))
+
+    def set_mobile_ip(self, ip_str):
+        return self._app.set_mobile_ip(ip_str)
+
+    def regenerate_mobile_token(self):
+        return self._app.regenerate_mobile_token()
+
+
+# ---- App-Methoden (Token, Server-Info, Dashboard-Payload) ----
+    def _get_mobile_token(self):
+        """Geheimer Kopplungs-Code für die Handy-App (bleibt über Neustarts gleich, liegt nur in tracker_config.json)."""
+        tok = str(self.config.get("mobile_token") or "").strip()
+        if len(tok) < 16:
+            tok = secrets.token_urlsafe(18)
+            self.config["mobile_token"] = tok
+            self.save_config()
+        return tok
+
+    def check_mobile_token(self, given):
+        given = str(given or "").strip()
+        if not given:
+            return False
+        return hmac.compare_digest(given.encode("utf-8"), self._get_mobile_token().encode("utf-8"))
+
+    def regenerate_mobile_token(self):
+        """Neuer Kopplungs-Code: alle bisher gekoppelten Handys müssen den QR-Code neu scannen."""
+        self.config["mobile_token"] = secrets.token_urlsafe(18)
+        self.save_config()
+        return self.get_mobile_server_info()
+
+    def get_mobile_server_info(self):
+        ips = detect_lan_ips()
+        saved_ip = str(self.config.get("mobile_ip") or "").strip()
+        sel_ip = saved_ip if saved_ip in ips else ips[0]
+        running = bool(self.mobile_server and self.mobile_server.running)
+        port = int(self.mobile_server.port if running else (self.config.get("mobile_port", 8765) or 8765))
+        url = f"http://{sel_ip}:{port}/"
+        # Der Kopplungs-Code steckt im #-Teil der Adresse: Er wird nie an Server/Router gesendet,
+        # die Handy-App speichert ihn beim ersten Öffnen und schickt ihn danach bei jeder Anfrage mit.
+        pair_url = f"{url}#k={self._get_mobile_token()}"
+        qr_svg = generate_qr_svg(pair_url) if running else ""
+        return {
+            "running": running,
+            "port": port,
+            "ips": ips,
+            "selected_ip": sel_ip,
+            "url": url,
+            "qr_svg": qr_svg,
+            "paired_protection": True
+        }
+
+    def set_mobile_server_enabled(self, enabled):
+        self.config["mobile_server_enabled"] = bool(enabled)
+        self.save_config()
+        if enabled:
+            self.mobile_server.start(int(self.config.get("mobile_port", 8765) or 8765))
+        else:
+            self.mobile_server.stop()
+        return self.get_mobile_server_info()
+
+    def set_mobile_ip(self, ip_str):
+        ips = detect_lan_ips()
+        if ip_str in ips:
+            self.config["mobile_ip"] = ip_str
+            self.save_config()
+        return self.get_mobile_server_info()
+
+    def build_mobile_dashboard_payload(self, as_json_bytes=False):
+        """Schlankes, datensparsames JSON-Paket für die Handy-PWA (revisionsbasiert gecacht)."""
+        cache_key = (
+            self._state_rev,
+            _PLAYER_CACHE_REV,
+            _LEGENDS_REV,
+            self.active_profile,
+            self.active_mode,
+            self.current_view,
+        )
+        cached = self._mobile_dash_cache
+        if cached is not None and cached[0] == cache_key:
+            return cached[2] if as_json_bytes else dict(cached[1])
+        st = self.build_ui_state_payload()
+        acc = self.get_account_stats_payload("All") or {}
+        rec_opps = (self.get_recent_opponents_payload() or {}).get("opponents", [])
+        with self.state_lock:
+            pdata = dict(self.get_profile_data(self.active_profile)) if self.active_profile else default_profile_data()
+            raw_matches = [dict(m) for m in pdata.get("matches", []) if m.get("mode", "Unranked") == self.active_mode]
+        compact_matches = []
+        for m in reversed(raw_matches[-12:]):
+            om = m.get("opp_meta") or {}
+            oe = m.get("opp_elo_info") or {}
+            hid = om.get("hero_id")
+            compact_matches.append({
+                "id": m.get("id", ""),
+                "time": (m.get("time") or "")[:5],
+                "outcome": m.get("outcome", "OFFEN"),
+                "opponent": m.get("opponent", "Gegner"),
+                "map_name": m.get("map_name", ""),
+                "stocks_me": m.get("stocks_me"),
+                "stocks_opp": m.get("stocks_opp"),
+                "opp_legend": get_legend_name(hid) if hid else (om.get("legend") or "-"),
+                "opp_acc_id": str(om.get("acc_id") or oe.get("brawlhalla_id") or ""),
+                "opp_elo": int(oe.get("rating") or 0)
+            })
+        payload = {
+            "version": APP_VERSION,
+            "ui_language": "en" if self.config.get("ui_language") == "en" else "de",
+            "active_profile": st.get("active_profile", ""),
+            "brawlhalla_id": st.get("brawlhalla_id", ""),
+            "active_mode": st.get("active_mode", "Unranked"),
+            "season": st.get("season", ""),
+            "current_elo": st.get("current_elo", 0),
+            "peak_elo": st.get("peak_elo", 0),
+            "rank_tier": st.get("rank_tier", ""),
+            "kpis": st.get("kpis", {}),
+            "account_stats": acc,
+            "recent_matches": compact_matches,
+            "recent_opponents": rec_opps[:10]
+        }
+        raw_bytes = json.dumps(payload, ensure_ascii=False).encode("utf-8")
+        self._mobile_dash_cache = (cache_key, payload, raw_bytes)
+        return raw_bytes if as_json_bytes else dict(payload)
+
+
+# ---- Zeile ----
+        self.mobile_server = MobileCompanionServer(self)
+
+
+# ---- Zeile ----
+            if self.config.get("mobile_server_enabled", True):
+                self.mobile_server.start(int(self.config.get("mobile_port", 8765) or 8765))
+
+
+# ---- Zeile ----
+            "mobile_running": bool(self.mobile_server and self.mobile_server.running),
+
+
+# ---- Zeile ----
+            "mobile_server_enabled": True,
+
+
+# ---- Zeile ----
+            "mobile_port": 8765,
+
+
+# ---- Zeile ----
+            "mobile_ip": "",
+
+
+# ---- on_window_closing ----
+        try:
+            if hasattr(self, "mobile_server") and self.mobile_server:
+                self.mobile_server.stop()
+        except Exception:
+            pass

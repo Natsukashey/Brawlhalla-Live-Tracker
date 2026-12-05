@@ -1,0 +1,73 @@
+# Brawlhalla Live-Tracker v0.89 – Englisch als Standard, Handy-App archiviert
+
+## Neu in v0.89
+
+- **Startet auf Englisch:** Der Tracker startet jetzt standardmäßig auf Englisch. Deutsch kannst du jederzeit unter ⚙ Einstellungen → „🌐 Sprache / Language“ einstellen – die Wahl bleibt gespeichert.
+- **Handy-App entfernt:** Die Handy-App ist nicht mehr Teil des Trackers. Der Code liegt archiviert im Ordner `archive/mobile_companion`. Der Tracker öffnet dadurch einen Netzwerk-Port weniger.
+- **Englische README:** Neue Datei `README.md` erklärt alle Funktionen auf Englisch (für GitHub).
+- **GitHub-Releases im eigenen Ordner:** Beim Bauen eines GitHub-Releases landen ZIP, Prüfsumme und Release-Text jetzt gesammelt in `release\Github`. Release-Text und Kurz-Anleitung im ZIP sind dabei auf Englisch.
+
+## Was war neu in v0.88
+
+- **Tracker auf Englisch:** Unter ⚙ Einstellungen → „🌐 Sprache / Language“ kannst du zwischen Deutsch und Englisch wechseln. Die Umstellung passiert sofort, ohne Neustart.
+- **Gilt überall:** Die gewählte Sprache wird gespeichert und gilt auch für die Handy-App und das OBS-Overlay.
+- **Schon beim ersten Start wählbar:** Im Willkommens-Fenster oben rechts kannst du direkt per 🇩🇪 / 🇬🇧 die Sprache wählen.
+- **Hinweis:** Diese Anleitung und die Patchnotes bleiben auf Deutsch.
+
+## Was war neu in v0.87
+
+- **Import-Angebot erscheint zuverlässig:** Neue Nutzer werden jetzt gefragt, nachdem sie ihr Profil angelegt haben. Vorher konnte die Frage ausbleiben, weil der Tracker zu früh nachgesehen hat oder noch kein Profil existierte.
+- **Kein Durcheinander mit anderen Fenstern:** Das Import-Fenster wartet, bis die Profil-Einrichtung oder andere Fenster geschlossen sind.
+- **„Später“ und „Nein, danke“:** „Später“ fragt beim nächsten Start erneut, „Nein, danke“ nicht mehr. Über „📥 Alte Matches übernehmen“ im Replay-Fenster geht es immer.
+- **Sicherer Import:** Ein doppelter Klick startet den Import nicht zweimal, und auch wenn der Tracker mitten im Import geschlossen wird, bleibt deine Match-Liste richtig sortiert.
+
+## Was war neu in v0.86
+
+- **Alte Matches werden jetzt richtig erkannt:** Der Import hat fälschlich gemeldet, dass du in deinen Replays nicht vorkommst, wenn deine neuesten Replays keine 1v1-Matches waren (z. B. 2v2). Jetzt prüft der Tracker jedes Replay einzeln.
+- **Ehrlichere Zahlen:** Die Auswahl zählt nur noch echte 1v1-Matches, in denen du mitspielst. Was nicht übernommen wird, steht darunter, z. B. „312 Replays ohne 1v1 (2v2, Brawlball, Zuschauen)“.
+
+## Was war neu in v0.85
+
+- **Alte Matches übernehmen:** Beim ersten Start bietet der Tracker jetzt an, deine bisherigen Replays zu übernehmen – wahlweise die letzten 7 Tage, die letzten 30 Tage, nur den aktuellen Patch oder alle Replays der aktuellen Spielversion. Ein Fortschrittsbalken zeigt, wie weit der Import ist. Später geht das jederzeit über „📥 Alte Matches übernehmen“ im Replay-Fenster. Replays älterer Spielversionen und Replays ohne dich (z. B. von einem anderen Account) werden übersprungen, bereits gespeicherte Matches nicht doppelt übernommen.
+
+## Was war neu in v0.84
+
+- **Clan-Rang und Clan-XP:** Neben dem Clan-Namen siehst du jetzt auch den Rang des Spielers im Clan (👑 Anführer, ⭐ Offizier, Mitglied oder 🌱 Rekrut) und seine Clan-XP samt Zuwachs dieser Woche. Das Clan-Abzeichen leuchtet in der Farbe des Rangs. Fährst du mit der Maus darüber, öffnet sich wie beim Rang-Wappen ein Infofenster mit Rang-Leiste, Clan-XP, Wochen-Zuwachs und seit wann er im Clan ist. Das gilt für dein eigenes Profil, für gesuchte Spieler und in der Handy-App.
+
+## Was war neu in v0.83
+
+- **Clans aller Spieler sichtbar:** Bei jedem gesuchten Spieler siehst du jetzt seinen Clan – im Suchen-Tab und in der Handy-App.
+- **Waffen-Statistik bei gesuchten Gegnern:** Unter den Legenden eines gesuchten Spielers steht jetzt, welche Waffen er am meisten spielt, mit welcher er den meisten Schaden macht und mit welcher die meisten KOs. So weißt du vor dem Match, worauf du dich einstellen musst.
+- **Auch bei Corehalla-Profilen und in der Handy-App:** Spieler, die nur über Corehalla gefunden werden, haben jetzt ebenfalls Waffen-Werte, und die Handy-App zeigt bei gesuchten Spielern Clan und Top-Waffen.
+
+## Was war neu in v0.82
+
+- **Overlay und Handy-App arbeiten sparsamer:** Wenn gerade kein Match läuft, rechnen OBS-Overlay und Handy-App nicht mehr ständig alles neu. Das schont deinen PC, gerade beim Streamen.
+- **Handy bleibt gekoppelt:** Wenn du in der Handy-App „Cache & Offline-Daten leeren“ drückst, bleibt die Kopplung erhalten – kein erneutes Scannen mehr nötig.
+- **Zuverlässigeres Account-Level:** Ist Corehalla kurz nicht erreichbar, wartet der Tracker ein paar Minuten, statt es immer wieder zu versuchen.
+- **Schneller und kleiner:** Legenden werden schneller erkannt, und das Download-Paket ist rund 30 % kleiner. Alle Rang-Banner sind weiterhin eingebaut.
+- **Update-Protokoll im Paket:** Die Datei CHANGELOG.md enthält alle technischen Details zu jeder Version – für alle, die es genau wissen wollen.
+
+## Was war neu in v0.81
+
+- **Neue Waffen-Statistik:** In den Account-Stats gibt es jetzt den Reiter „⚔️ Waffen“. Dort siehst du, mit welchen Waffen du am meisten spielst, wie oft du damit gewinnst, wie lange du sie insgesamt in der Hand hattest, wie viel Schaden und wie viele KOs du damit machst. Dazu: deine besten Waffen-Kombis und gegen welche Waffen du dich am schwersten tust.
+- **Stances zeigen jetzt die echten Werte:** Statt „Super Stance #3“ steht in den Match-Details z. B. „Super-Verteidigung (+2 DEF) – STR 5 · DEX 7 · DEF 5 · SPD 5“. Das klappt für alle Legenden und alle Stances (normal, Super und Challenge). Händisches Umbenennen ist dafür nicht mehr nötig.
+- **Account-Level korrigiert:** Die Brawlhalla-API zeigt bei manchen Accounts ein veraltetes, zu niedriges Level an. Für dein eigenes Profil holt der Tracker das richtige Level jetzt über Corehalla. Bei anderen Spielern steht ein Sternchen am Level, wenn es nur aus der API stammt.
+- **Waffen im OBS-Overlay:** Die Stream-Karte wechselt jetzt weich zwischen drei Ansichten: Siege/Niederlagen mit Elo, deine meistgespielte Waffe der Session und deine Top 3 Waffen. Nach jedem Match springt sie sofort zurück auf Siege/Niederlagen, damit deine Zuschauer das Ergebnis sehen. In den OBS-Einstellungen kannst du stattdessen eine feste Waffen-Zeile wählen oder die Waffen ausschalten und die Wechselzeit einstellen (4–30 Sekunden). Wer die Top-Waffen lieber getrennt platzieren will, fügt sie als zweite Browserquelle ein.
+- **Handy-App ist jetzt geschützt:** Nur Handys, die den QR-Code am PC gescannt haben, sehen deine Daten. Vorher konnte jedes Gerät im selben WLAN sie abrufen. **Wichtig:** Bereits gekoppelte Handys müssen den QR-Code einmal neu scannen. Falls jemand anderes den Code gesehen hat, erzeugst du mit „🔁 Neuen Code erzeugen“ einen neuen.
+- **Richtige Legenden-Namen auch ohne Internet:** Die eingebaute Legenden-Liste war bei neueren Legenden teilweise falsch zugeordnet. Sie ist jetzt auf dem Stand der offiziellen Brawlhalla-Daten (inkl. Morgwyn, Qinghua & Baobao, Aurus, Rupture).
+
+## Was war neu in v0.80
+
+- **Die Spieler-Suche findet mehr Spieler:** Wenn die offizielle Brawlhalla-API einen Spieler nicht kennt, holt der Tracker Profil und Ranked-Elo automatisch von Corehalla.
+- **Schneller und weniger Fehlermeldungen:** Bei Spielern, die nicht gefunden werden, wartet der Tracker nicht mehr mehrere Sekunden. Andere Abfragen (z. B. deine Elo nach dem Match) laufen parallel weiter. Meldet Brawlhalla zu viele Anfragen, macht der Tracker kurz Pause, statt weiter zu fragen.
+- **Regionaler Rang im Profil:** Neben dem weltweiten Rang siehst du auch deinen Rang in deiner Region (z. B. EU).
+- **Spieler-Karte auch ohne Online-Daten:** Wenn kein Dienst etwas liefert, zeigt die Suche trotzdem, was der Tracker aus deinen eigenen Matches weiß: Name, ID, Bilanz gegen dich, gespielte Legenden und letzte Matches, dazu ein Link zum Corehalla-Profil.
+- **Ruhigere Elo-Aktualisierung:** Nach Ranked-Matches und im OBS-Overlay fragt der Tracker die Elo seltener und gezielter ab.
+
+## Update von einer älteren Version
+
+1. Tracker schließen.
+2. ZIP entpacken und den Inhalt in deinen bisherigen Tracker-Ordner kopieren („Dateien im Ziel ersetzen“ wählen).
+3. Deine Matches, Einstellungen und Designs in den Ordnern `data` und `cache` bleiben erhalten.
+4. Tracker wie gewohnt über `start_tracker.bat` starten oder mit `build_exe.bat` neu als .exe bauen.

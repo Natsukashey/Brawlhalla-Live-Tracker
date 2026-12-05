@@ -1,0 +1,73 @@
+// Archiviert in v0.89 – Handy-Funktionen aus app/ui/app.js
+
+async function openMobileModal() {
+  const info = await pyCall("get_mobile_server_info");
+  renderMobileModal(info);
+  document.getElementById("mobileModal").classList.add("open");
+}
+
+function renderMobileModal(info) {
+  if (!info) return;
+  const badge = document.getElementById("mobStatusBadge");
+  if (badge) {
+    badge.textContent = info.running ? `🟢 Aktiv (Port ${info.port})` : "⚪ Aus";
+    badge.style.color = info.running ? "#4ade80" : "var(--text-muted)";
+  }
+  const ipOpts = (info.ips || []).map(ip =>
+    `<option value="${ip}" ${ip === info.selected_ip ? "selected" : ""}>${ip}</option>`
+  ).join("");
+  const qrBlock = info.running && info.qr_svg
+    ? `<div style="display:flex; flex-direction:column; align-items:center; gap:8px; background:var(--bg-sub); border:1px solid var(--border); border-radius:14px; padding:14px;">
+         ${info.qr_svg}
+         <div style="font-family:Consolas,monospace; font-size:13px; font-weight:800; color:var(--accent);">${escHtml(info.url)}</div>
+         <div style="font-size:11px; color:#4ade80; text-align:center; font-weight:700;">🔒 Geschützt: Nur Handys, die diesen QR-Code scannen, sehen deine Daten.</div>
+         <div style="font-size:11px; color:var(--text-muted); text-align:center;">
+           1. Handy im selben WLAN → QR-Code mit Kamera scannen (Adresse abtippen reicht nicht)<br/>
+           2. Im Browser <b>„Zum Home-Bildschirm hinzufügen“</b> wählen (installiert schlanke PWA)<br/>
+           3. Live im WLAN + <b>Offline-Cache (&lt; 150 KB)</b> für unterwegs inklusive Spieler-Suche!
+         </div>
+       </div>`
+    : `<div style="background:var(--bg-sub); border:1px solid var(--border); border-radius:12px; padding:14px; color:var(--text-muted); text-align:center;">
+         Handy-Server ist aktuell ausgeschaltet. Klicke unten auf <b>„📱 Handy-Server starten“</b>, um den QR-Code zu erzeugen.
+       </div>`;
+
+  document.getElementById("mobileModalBody").innerHTML = `
+    <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;">
+      <button class="${info.running ? "btn-danger" : "btn-green"}" onclick="toggleMobileServer(${info.running ? "false" : "true"})">
+        ${info.running ? "⏹ Handy-Server stoppen" : "▶ Handy-Server starten"}
+      </button>
+      <div style="display:flex; align-items:center; gap:6px;">
+        <span style="font-size:11.5px; color:var(--text-muted);">WLAN-IP:</span>
+        <select id="mobIpSel" onchange="changeMobileIp(this.value)">${ipOpts}</select>
+      </div>
+    </div>
+    ${qrBlock}
+    <div style="font-size:11px; color:var(--text-muted); line-height:1.45;">
+      <b>Datenschutz:</b> Den QR-Code nicht im Stream zeigen. Falls ihn jemand anderes gescannt hat:
+      <button style="font-size:11px; padding:3px 8px; margin-left:4px;" onclick="regenerateMobileToken()">🔁 Neuen Code erzeugen</button>
+      (alle Handys müssen danach neu scannen).<br/>
+      <b>Hinweis:</b> Beim ersten Start fragt Windows Firewall ggf. nach Zugriff im <i>Privaten Netzwerk</i> (erlauben, damit dein Handy den PC im WLAN findet). Die Handy-App speichert keine Bilder und bereinigt alte Caches automatisch.
+    </div>
+  `;
+}
+
+async function toggleMobileServer(enable) {
+  const info = await pyCall("set_mobile_server_enabled", !!enable);
+  renderMobileModal(info);
+  const d = document.getElementById("mobDotNew");
+  if (d && info) d.className = "srv-dot" + (info.running ? " on" : "");
+}
+
+async function regenerateMobileToken() {
+  if (!confirm("Neuen Kopplungs-Code erzeugen? Alle bereits gekoppelten Handys müssen den QR-Code danach neu scannen.")) return;
+  const info = await pyCall("regenerate_mobile_token");
+  renderMobileModal(info);
+}
+
+async function changeMobileIp(ip) {
+  const info = await pyCall("set_mobile_ip", ip);
+  renderMobileModal(info);
+}
+
+  const mobDot = document.getElementById("mobDotNew");
+  if (mobDot) mobDot.className = "srv-dot" + (st.mobile_running ? " on" : "");

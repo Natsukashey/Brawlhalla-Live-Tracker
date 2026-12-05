@@ -1,0 +1,718 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Brawlhalla OBS Stream-Overlay</title>
+<style>
+  :root {
+    --card-bg-1: #07224d;
+    --card-bg-2: #0a4b8f;
+    --card-glow-a: rgba(56, 189, 248, 0.42);
+    --card-glow-b: rgba(251, 146, 60, 0.34);
+    --border-col: rgba(125, 211, 252, 0.55);
+    --outer-glow: rgba(56, 189, 248, 0.38);
+    --bg-dim: 0.44;
+    --bg-blur: 2px;
+    --card-opacity: 0.96;
+    --glow-mult: 0.7;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html, body {
+    width: 100%;
+    height: 100%;
+    background: transparent !important;
+    overflow: hidden;
+    user-select: none;
+    -webkit-user-select: none;
+    font-family: "Bahnschrift", "Segoe UI", system-ui, -apple-system, sans-serif;
+  }
+
+  .stage {
+    width: 100%;
+    height: 100%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 10px;
+  }
+
+  .card {
+    position: relative;
+    width: min(100%, 312px, calc((100vh - 20px) * 2.02));
+    aspect-ratio: 2.02 / 1;
+    height: auto;
+    max-height: 100%;
+    min-width: 210px;
+    min-height: 104px;
+    border-radius: 19px;
+    overflow: hidden;
+    opacity: var(--card-opacity);
+    border: 1.5px solid var(--border-col);
+    box-shadow:
+      0 12px 28px rgba(0, 0, 0, 0.52),
+      0 0 calc(22px * var(--glow-mult)) var(--outer-glow),
+      inset 0 1px 0 rgba(255, 255, 255, 0.28);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: clamp(8px, 3.2vw, 13px) clamp(12px, 4.2vw, 18px);
+    transition: border-color 0.28s ease, box-shadow 0.28s ease;
+  }
+
+  .card.pulse-win {
+    border-color: rgba(74, 222, 128, 0.95) !important;
+    box-shadow:
+      0 14px 34px rgba(0, 0, 0, 0.55),
+      0 0 34px rgba(34, 197, 94, 0.72),
+      inset 0 0 26px rgba(34, 197, 94, 0.24) !important;
+  }
+
+  .card.pulse-loss {
+    border-color: rgba(248, 113, 113, 0.95) !important;
+    box-shadow:
+      0 14px 34px rgba(0, 0, 0, 0.55),
+      0 0 34px rgba(239, 68, 68, 0.72),
+      inset 0 0 26px rgba(239, 68, 68, 0.24) !important;
+  }
+
+  /* Presets */
+  .card.preset-valhalla_blue {
+    --card-bg-1: #041d46;
+    --card-bg-2: #0a539c;
+    --card-glow-a: rgba(56, 189, 248, 0.48);
+    --card-glow-b: rgba(251, 146, 60, 0.42);
+    --border-col: rgba(125, 211, 252, 0.58);
+    --outer-glow: rgba(56, 189, 248, 0.42);
+  }
+  .card.preset-cyber_neon {
+    --card-bg-1: #13082e;
+    --card-bg-2: #241259;
+    --card-glow-a: rgba(34, 211, 238, 0.46);
+    --card-glow-b: rgba(192, 132, 252, 0.46);
+    --border-col: rgba(167, 139, 250, 0.62);
+    --outer-glow: rgba(168, 85, 247, 0.45);
+  }
+  .card.preset-demonisle {
+    --card-bg-1: #1f060b;
+    --card-bg-2: #5c101b;
+    --card-glow-a: rgba(248, 113, 113, 0.42);
+    --card-glow-b: rgba(251, 146, 60, 0.42);
+    --border-col: rgba(248, 113, 113, 0.58);
+    --outer-glow: rgba(239, 68, 68, 0.44);
+  }
+  .card.preset-goldforged {
+    --card-bg-1: #0b0d14;
+    --card-bg-2: #1c2233;
+    --card-glow-a: rgba(250, 204, 21, 0.34);
+    --card-glow-b: rgba(245, 158, 11, 0.30);
+    --border-col: rgba(250, 204, 21, 0.58);
+    --outer-glow: rgba(245, 158, 11, 0.36);
+  }
+  .card.preset-clean_glass {
+    --card-bg-1: rgba(12, 18, 32, 0.90);
+    --card-bg-2: rgba(22, 32, 52, 0.90);
+    --card-glow-a: rgba(148, 163, 184, 0.16);
+    --card-glow-b: rgba(56, 189, 248, 0.14);
+    --border-col: rgba(226, 232, 240, 0.28);
+    --outer-glow: rgba(15, 23, 42, 0.35);
+  }
+
+  /* Built-in dynamic Brawlhalla-inspired arena backdrop */
+  .bg-artwork {
+    position: absolute;
+    inset: 0;
+    z-index: 0;
+    background:
+      radial-gradient(ellipse 68% 68% at 14% 18%, var(--card-glow-a), transparent 65%),
+      radial-gradient(ellipse 65% 75% at 88% 92%, var(--card-glow-b), transparent 62%),
+      linear-gradient(135deg, var(--card-bg-1) 0%, var(--card-bg-2) 55%, var(--card-bg-1) 100%);
+  }
+
+  /* Subtle diagonal esports light streaks on default artwork */
+  .bg-artwork::before {
+    content: "";
+    position: absolute;
+    inset: -30%;
+    background:
+      repeating-linear-gradient(
+        -28deg,
+        transparent 0px,
+        transparent 38px,
+        rgba(255, 255, 255, 0.032) 38px,
+        rgba(255, 255, 255, 0.032) 44px
+      );
+    pointer-events: none;
+  }
+
+  /* Subtle top gloss */
+  .bg-gloss {
+    position: absolute;
+    inset: 0;
+    z-index: 3;
+    pointer-events: none;
+    background: linear-gradient(
+      180deg,
+      rgba(255, 255, 255, 0.14) 0%,
+      rgba(255, 255, 255, 0.03) 34%,
+      transparent 52%,
+      rgba(0, 0, 0, 0.22) 100%
+    );
+  }
+
+  .bg-custom {
+    position: absolute;
+    inset: -8px;
+    z-index: 1;
+    background-size: cover;
+    background-position: center;
+    background-repeat: no-repeat;
+    filter: blur(var(--bg-blur));
+    transform: scale(1.04);
+    display: none;
+  }
+  .bg-custom.active { display: block; }
+  .card.has-custom-bg .bg-artwork { display: none; }
+
+  .bg-vignette {
+    position: absolute;
+    inset: 0;
+    z-index: 2;
+    pointer-events: none;
+    background:
+      radial-gradient(circle at 50% 45%, rgba(4, 10, 22, calc(var(--bg-dim) * 0.72)) 0%, rgba(2, 6, 16, var(--bg-dim)) 100%);
+  }
+
+  .content {
+    position: relative;
+    z-index: 4;
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: clamp(7px, 3vw, 12px);
+  }
+
+  .wl-row {
+    display: flex;
+    align-items: baseline;
+    justify-content: center;
+    gap: clamp(8px, 3.2vw, 14px);
+    line-height: 0.95;
+    white-space: nowrap;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .stat-pair {
+    display: inline-flex;
+    align-items: baseline;
+    gap: clamp(3px, 1.4vw, 6px);
+    transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .stat-letter {
+    font-size: clamp(28px, 16.5vw, 56px);
+    font-weight: 900;
+    line-height: 0.95;
+    letter-spacing: -0.3px;
+  }
+  .stat-letter.w {
+    color: #4ade80;
+    text-shadow:
+      0 2px 0 rgba(5, 46, 22, 0.9),
+      0 0 18px rgba(74, 222, 128, 0.50),
+      0 5px 16px rgba(0, 0, 0, 0.85);
+  }
+  .stat-letter.l {
+    color: #f87171;
+    text-shadow:
+      0 2px 0 rgba(69, 10, 10, 0.9),
+      0 0 18px rgba(248, 113, 113, 0.50),
+      0 5px 16px rgba(0, 0, 0, 0.85);
+  }
+
+  .stat-num {
+    font-size: clamp(28px, 16.5vw, 56px);
+    font-weight: 900;
+    line-height: 0.95;
+    color: #ffffff;
+    letter-spacing: -0.5px;
+    text-shadow:
+      0 2px 0 rgba(15, 23, 42, 0.9),
+      0 5px 18px rgba(0, 0, 0, 0.85);
+  }
+
+  .wl-slash {
+    font-size: clamp(24px, 14vw, 48px);
+    font-weight: 300;
+    line-height: 0.95;
+    color: rgba(255, 255, 255, 0.42);
+    transform: translateY(-1px);
+    text-shadow: 0 4px 12px rgba(0, 0, 0, 0.6);
+  }
+
+  .elo-pill {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    padding: clamp(4px, 1.8vw, 6px) clamp(12px, 5vw, 20px);
+    border-radius: 999px;
+    background: rgba(6, 13, 28, 0.62);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+    border: 1.5px solid rgba(148, 163, 184, 0.4);
+    box-shadow: 0 6px 16px rgba(0, 0, 0, 0.45);
+    font-variant-numeric: tabular-nums;
+    transition: transform 0.22s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.25s ease, box-shadow 0.25s ease;
+  }
+
+  .elo-pill.hidden { display: none; }
+
+  .elo-pill.pos {
+    border-color: rgba(74, 222, 128, 0.68);
+    background: linear-gradient(135deg, rgba(16, 48, 30, 0.78), rgba(6, 16, 26, 0.74));
+    box-shadow: 0 6px 16px rgba(0, 0, 0, 0.45), 0 0 16px rgba(34, 197, 94, 0.26);
+  }
+  .elo-pill.neg {
+    border-color: rgba(248, 113, 113, 0.68);
+    background: linear-gradient(135deg, rgba(58, 14, 20, 0.78), rgba(14, 10, 22, 0.74));
+    box-shadow: 0 6px 16px rgba(0, 0, 0, 0.45), 0 0 16px rgba(239, 68, 68, 0.26);
+  }
+  .elo-pill.neu {
+    border-color: rgba(148, 163, 184, 0.45);
+    background: linear-gradient(135deg, rgba(15, 23, 42, 0.75), rgba(8, 15, 30, 0.72));
+  }
+
+  .elo-arrow {
+    font-size: clamp(11px, 4.2vw, 15px);
+    line-height: 1;
+  }
+  .elo-pill.pos .elo-arrow { color: #4ade80; }
+  .elo-pill.neg .elo-arrow { color: #f87171; }
+  .elo-pill.neu .elo-arrow { color: #94a3b8; }
+
+  .elo-val {
+    font-size: clamp(16px, 7.4vw, 25px);
+    font-weight: 900;
+    letter-spacing: 0.3px;
+    text-shadow: 0 2px 10px rgba(0, 0, 0, 0.75);
+  }
+  .elo-pill.pos .elo-val { color: #86efac; }
+  .elo-pill.neg .elo-val { color: #fca5a5; }
+  .elo-pill.neu .elo-val { color: #e2e8f0; }
+
+  .elo-lbl {
+    font-size: clamp(11px, 5vw, 17px);
+    font-weight: 800;
+    letter-spacing: 1px;
+    color: rgba(255, 255, 255, 0.82);
+    text-transform: uppercase;
+  }
+
+  @keyframes num-pop {
+    0% { transform: scale(1); }
+    38% { transform: scale(1.20); }
+    100% { transform: scale(1); }
+  }
+  .pop { animation: num-pop 0.48s cubic-bezier(0.22, 1, 0.36, 1); will-change: transform; }
+
+  /* ===== v0.81: Rotierende Ansichten (W/L + Elo → Waffe → Top 3) ===== */
+  .content { height: 100%; }
+  .slides { position: relative; width: 100%; height: 100%; }
+  .slide {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: clamp(7px, 3vw, 12px);
+    opacity: 0;
+    transform: translateY(7px) scale(0.985);
+    filter: blur(3px);
+    transition: opacity 0.6s ease, transform 0.6s cubic-bezier(0.22, 1, 0.36, 1), filter 0.6s ease;
+    pointer-events: none;
+  }
+  .slide.active { opacity: 1; transform: none; filter: none; }
+  .no-anim .slide { transition: none; }
+
+  .rot-dots {
+    position: absolute;
+    left: 50%;
+    bottom: clamp(5px, 2.2vw, 8px);
+    transform: translateX(-50%);
+    z-index: 5;
+    display: none;
+    gap: 5px;
+  }
+  .rot-dots.show { display: flex; }
+  .rot-dot {
+    position: relative;
+    width: 6px;
+    height: 4px;
+    border-radius: 3px;
+    background: rgba(255, 255, 255, 0.28);
+    overflow: hidden;
+    transition: width 0.35s ease;
+  }
+  .rot-dot.active { width: 18px; }
+  .rot-dot.active::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: rgba(255, 255, 255, 0.9);
+    transform-origin: left center;
+    animation: dot-fill var(--rot-dur, 8s) linear forwards;
+  }
+  @keyframes dot-fill { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+
+  .wpn-pill { white-space: nowrap; max-width: 100%; }
+  .wpn-pill .elo-val { font-size: clamp(14px, 5.6vw, 19px); overflow: hidden; text-overflow: ellipsis; }
+  .wpn-pill .elo-lbl { color: #86efac; letter-spacing: 0.4px; font-size: clamp(11px, 4.4vw, 15px); }
+  .wpn-pill .elo-arrow { font-size: clamp(12px, 4.6vw, 16px); }
+  .wpn-tag {
+    font-size: clamp(8px, 2.9vw, 10px);
+    font-weight: 800;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    color: rgba(255, 255, 255, 0.62);
+    margin-right: 2px;
+  }
+
+  .top-title {
+    font-size: clamp(9px, 3.3vw, 11px);
+    font-weight: 800;
+    letter-spacing: 1.3px;
+    text-transform: uppercase;
+    color: rgba(255, 255, 255, 0.78);
+    text-shadow: 0 2px 8px rgba(0, 0, 0, 0.7);
+  }
+  .top-list { width: 100%; display: flex; flex-direction: column; gap: clamp(5px, 2.2vw, 8px); padding: 0 2px; }
+  .wrow {
+    display: grid;
+    grid-template-columns: 34% 1fr auto;
+    align-items: center;
+    gap: clamp(6px, 2.4vw, 10px);
+    font-size: clamp(11px, 4.2vw, 14px);
+    font-weight: 800;
+    color: #fff;
+    text-shadow: 0 2px 8px rgba(0, 0, 0, 0.75);
+  }
+  .wrow .wname { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .wbar { height: 7px; border-radius: 4px; background: rgba(255, 255, 255, 0.13); overflow: hidden; }
+  .wbar span { display: block; height: 100%; border-radius: 4px; background: linear-gradient(90deg, #38bdf8, #4ade80); transition: width 0.6s ease; }
+  .wrec { font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .wrec .w { color: #86efac; } .wrec .l { color: #fca5a5; } .wrec .sep { color: rgba(255,255,255,0.45); }
+
+  /* Feste Waffen-Zeile (Variante A) */
+  .line-chip {
+    display: none;
+    align-items: center;
+    gap: 6px;
+    padding: 2px 11px;
+    border-radius: 999px;
+    background: rgba(6, 13, 28, 0.55);
+    border: 1px solid rgba(148, 163, 184, 0.35);
+    font-size: clamp(10px, 3.8vw, 13px);
+    font-weight: 800;
+    color: #e2e8f0;
+    white-space: nowrap;
+    text-shadow: 0 2px 8px rgba(0, 0, 0, 0.7);
+  }
+  .card.mode-line .line-chip.has-data { display: inline-flex; }
+  .card.mode-line .slide-wl { gap: clamp(5px, 2vw, 8px); }
+  .card.mode-line .stat-letter, .card.mode-line .stat-num { font-size: clamp(24px, 13.5vw, 46px); }
+  .card.mode-line .wl-slash { font-size: clamp(20px, 11.5vw, 40px); }
+  .card.mode-line .elo-pill { padding: 3px clamp(10px, 4vw, 16px); }
+  .card.mode-line .elo-val { font-size: clamp(14px, 6vw, 21px); }
+  .line-chip .wr { color: #86efac; }
+</style>
+<script src="/i18n.js"></script>
+</head>
+<body>
+<div class="stage">
+  <div id="obsCard" class="card preset-valhalla_blue">
+    <div class="bg-artwork"></div>
+    <div id="bgCustom" class="bg-custom"></div>
+    <div class="bg-vignette"></div>
+    <div class="bg-gloss"></div>
+
+    <div class="content">
+      <div class="slides">
+        <!-- Ansicht 1: W/L + Elo (bisherige Karte) -->
+        <div id="slide_wl" class="slide slide-wl active">
+          <div class="wl-row">
+            <div id="winPair" class="stat-pair">
+              <span class="stat-letter w">W</span>
+              <span id="winNum" class="stat-num">0</span>
+            </div>
+            <span class="wl-slash">/</span>
+            <div id="lossPair" class="stat-pair">
+              <span class="stat-letter l">L</span>
+              <span id="lossNum" class="stat-num">0</span>
+            </div>
+          </div>
+          <div id="eloPill" class="elo-pill neu">
+            <span id="eloArrow" class="elo-arrow">◆</span>
+            <span id="eloVal" class="elo-val">±0</span>
+            <span class="elo-lbl">Elo</span>
+          </div>
+          <div id="lineChip" class="line-chip"></div>
+        </div>
+        <!-- Ansicht 2: W/L bleibt stehen, unten erscheint die Top-Waffe -->
+        <div id="slide_wpn" class="slide">
+          <div class="wl-row">
+            <div class="stat-pair"><span class="stat-letter w">W</span><span id="winNum2" class="stat-num">0</span></div>
+            <span class="wl-slash">/</span>
+            <div class="stat-pair"><span class="stat-letter l">L</span><span id="lossNum2" class="stat-num">0</span></div>
+          </div>
+          <div class="elo-pill neu wpn-pill">
+            <span class="elo-arrow">⚔️</span>
+            <span class="wpn-tag" id="wpnTag">Main</span>
+            <span id="wpnName" class="elo-val">–</span>
+            <span id="wpnRec" class="elo-lbl"></span>
+          </div>
+        </div>
+        <!-- Ansicht 3: Top 3 Waffen -->
+        <div id="slide_top" class="slide">
+          <div id="topTitle" class="top-title">⚔️ Waffen dieser Session</div>
+          <div id="topList" class="top-list"></div>
+        </div>
+      </div>
+    </div>
+    <div id="rotDots" class="rot-dots"></div>
+  </div>
+</div>
+
+<script>
+let PREV = null;
+const VIEW = new URLSearchParams(location.search).get("view") || "";
+let SLIDES = ["wl"];
+let SLIDE_IDX = 0;
+let ROT_TIMER = null;
+let ROT_SECS = 8;
+let ROT_KEY = "";
+
+function escTxt(s) {
+  return String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","'":"&#39;"}[c]));
+}
+function showSlide(idx) {
+  SLIDE_IDX = ((idx % SLIDES.length) + SLIDES.length) % SLIDES.length;
+  const cur = SLIDES[SLIDE_IDX];
+  ["wl", "wpn", "top"].forEach(k => {
+    const el = document.getElementById("slide_" + k);
+    if (el) el.classList.toggle("active", k === cur);
+  });
+  const dots = document.getElementById("rotDots");
+  dots.classList.toggle("show", SLIDES.length > 1);
+  dots.innerHTML = SLIDES.length > 1 ? SLIDES.map((_, i) => `<span class="rot-dot${i === SLIDE_IDX ? " active" : ""}"></span>`).join("") : "";
+}
+function restartRotation(startIdx) {
+  clearInterval(ROT_TIMER);
+  document.documentElement.style.setProperty("--rot-dur", ROT_SECS + "s");
+  showSlide(startIdx || 0);
+  if (SLIDES.length > 1) ROT_TIMER = setInterval(() => showSlide(SLIDE_IDX + 1), ROT_SECS * 1000);
+}
+function renderWeapons(st) {
+  const list = Array.isArray(st.weapons) ? st.weapons : [];
+  const isSession = st.weapons_scope === "session";
+  const top = list[0];
+  const recTxt = (w) => isSession ? `${w.wins}-${w.losses}` : `${w.winrate} %`;
+  // Ansicht 2: Pille mit Top-Waffe
+  document.getElementById("wpnTag").textContent = isSession ? "Session" : "Main";
+  document.getElementById("wpnName").textContent = top ? top.name : "–";
+  document.getElementById("wpnRec").textContent = top ? recTxt(top) : "";
+  // Ansicht 3: Top 3
+  document.getElementById("topTitle").textContent = isSession ? "⚔️ Waffen dieser Session" : "⚔️ Deine Top-Waffen";
+  const maxG = Math.max(1, ...list.map(w => w.games || 0));
+  document.getElementById("topList").innerHTML = list.map(w => `
+    <div class="wrow">
+      <span class="wname">${escTxt(w.name)}</span>
+      <div class="wbar"><span style="width:${Math.max(6, (w.games || 0) / maxG * 100).toFixed(0)}%"></span></div>
+      <span class="wrec">${isSession
+        ? `<span class="w">${w.wins}</span><span class="sep">-</span><span class="l">${w.losses}</span>`
+        : `<span class="w">${w.winrate} %</span>`}</span>
+    </div>`).join("");
+  // Variante A: feste Zeile
+  const chip = document.getElementById("lineChip");
+  chip.innerHTML = top ? `⚔️ ${escTxt(top.name)} <span class="wr">${escTxt(recTxt(top))}</span>` : "";
+  chip.classList.toggle("has-data", !!top);
+  return list.length;
+}
+function applyLayout(st, weaponCount) {
+  const card = document.getElementById("obsCard");
+  const mode = VIEW === "weapons" ? "weapons" : (st.weapon_mode || "rotate");
+  card.classList.toggle("mode-line", mode === "line");
+  card.classList.toggle("no-anim", st.animate === false);
+  let slides = ["wl"];
+  if (mode === "weapons") slides = ["top"];
+  else if (mode === "rotate" && weaponCount > 0) slides = weaponCount > 1 ? ["wl", "wpn", "top"] : ["wl", "wpn"];
+  const secs = Math.max(4, Math.min(30, Number(st.rotate_seconds || 8)));
+  const key = slides.join(",") + "|" + secs;
+  if (key !== ROT_KEY) {
+    ROT_KEY = key;
+    SLIDES = slides;
+    ROT_SECS = secs;
+    restartRotation(0);
+  }
+}
+let LOADED_BG_TOKEN = "";
+let PULSE_TIMER = null;
+let IN_FLIGHT = false;
+let PENDING_REFRESH = false;
+
+function triggerPop(el) {
+  if (!el) return;
+  el.classList.remove("pop");
+  void el.offsetWidth;
+  el.classList.add("pop");
+}
+
+function triggerCardPulse(cls) {
+  const card = document.getElementById("obsCard");
+  if (!card) return;
+  card.classList.remove("pulse-win", "pulse-loss");
+  void card.offsetWidth;
+  card.classList.add(cls);
+  clearTimeout(PULSE_TIMER);
+  PULSE_TIMER = setTimeout(() => {
+    card.classList.remove("pulse-win", "pulse-loss");
+  }, 1500);
+}
+
+function applyOverlayState(st) {
+  if (!st || typeof st !== "object") return;
+  const root = document.documentElement.style;
+  const card = document.getElementById("obsCard");
+  const bgEl = document.getElementById("bgCustom");
+
+  // Preset
+  const preset = st.preset || "valhalla_blue";
+  card.classList.remove(
+    "preset-valhalla_blue",
+    "preset-cyber_neon",
+    "preset-demonisle",
+    "preset-goldforged",
+    "preset-clean_glass"
+  );
+  card.classList.add("preset-" + preset);
+
+  // Visual sliders
+  const dimPct = Math.max(0, Math.min(90, Number(st.bg_dim ?? 44)));
+  const blurPx = Math.max(0, Math.min(20, Number(st.bg_blur ?? 2)));
+  const opPct = Math.max(30, Math.min(100, Number(st.card_opacity ?? 96)));
+  const glowPct = Math.max(0, Math.min(100, Number(st.glow_strength ?? 70)));
+  root.setProperty("--bg-dim", String(dimPct / 100));
+  root.setProperty("--bg-blur", blurPx + "px");
+  root.setProperty("--card-opacity", String(opPct / 100));
+  root.setProperty("--glow-mult", String(glowPct / 100));
+
+  // Background image (only swap when token changes -> zero flicker)
+  const bgToken = String(st.bg_token || "");
+  if (bgToken !== LOADED_BG_TOKEN) {
+    LOADED_BG_TOKEN = bgToken;
+    if (!bgToken) {
+      bgEl.style.backgroundImage = "none";
+      bgEl.classList.remove("active");
+      card.classList.remove("has-custom-bg");
+    } else {
+      bgEl.style.backgroundImage = `url("/api/obs/bg?v=${encodeURIComponent(bgToken)}")`;
+      bgEl.classList.add("active");
+      card.classList.add("has-custom-bg");
+    }
+  }
+
+  // Numbers
+  const w = Math.max(0, parseInt(st.wins ?? 0, 10) || 0);
+  const l = Math.max(0, parseInt(st.losses ?? 0, 10) || 0);
+  const eloDelta = parseInt(st.elo_delta ?? 0, 10) || 0;
+  const showElo = st.show_elo !== false;
+  const animate = st.animate !== false;
+
+  document.getElementById("winNum").textContent = String(w);
+  document.getElementById("lossNum").textContent = String(l);
+  document.getElementById("winNum2").textContent = String(w);
+  document.getElementById("lossNum2").textContent = String(l);
+  if (window.I18N && st.ui_language) I18N.setLang(st.ui_language);
+  applyLayout(st, renderWeapons(st));
+
+  const eloPill = document.getElementById("eloPill");
+  const eloArrow = document.getElementById("eloArrow");
+  const eloVal = document.getElementById("eloVal");
+  eloPill.classList.toggle("hidden", !showElo);
+  eloPill.classList.remove("pos", "neg", "neu");
+  if (eloDelta > 0) {
+    eloPill.classList.add("pos");
+    eloArrow.textContent = "▲";
+    eloVal.textContent = "+" + eloDelta;
+  } else if (eloDelta < 0) {
+    eloPill.classList.add("neg");
+    eloArrow.textContent = "▼";
+    eloVal.textContent = String(eloDelta);
+  } else {
+    eloPill.classList.add("neu");
+    eloArrow.textContent = "◆";
+    eloVal.textContent = "±0";
+  }
+
+  if (PREV && animate) {
+    if ((w !== PREV.wins || l !== PREV.losses) && SLIDES[0] === "wl") {
+      // Neues Ergebnis: sofort zur W/L-Ansicht springen, damit der Zuschauer es sieht
+      restartRotation(0);
+    }
+    if (w !== PREV.wins) {
+      triggerPop(document.getElementById("winPair"));
+      if (w > PREV.wins) triggerCardPulse("pulse-win");
+    }
+    if (l !== PREV.losses) {
+      triggerPop(document.getElementById("lossPair"));
+      if (l > PREV.losses) triggerCardPulse("pulse-loss");
+    }
+    if (eloDelta !== PREV.elo_delta && showElo) {
+      triggerPop(eloPill);
+    }
+  }
+  PREV = { wins: w, losses: l, elo_delta: eloDelta };
+}
+
+async function pollObsState() {
+  if (IN_FLIGHT) {
+    PENDING_REFRESH = true;
+    return;
+  }
+  IN_FLIGHT = true;
+  PENDING_REFRESH = false;
+  const ctrl = new AbortController();
+  const tid = setTimeout(() => ctrl.abort(), 3000);
+  try {
+    const resp = await fetch(`/api/obs/state?t=${Date.now()}`, { cache: "no-store", signal: ctrl.signal });
+    if (resp.ok) {
+      const data = await resp.json();
+      applyOverlayState(data);
+    }
+  } catch {
+    // Tracker kurzzeitig neu gestartet? Letzten Stand ruhig stehen lassen & weiter versuchen.
+  } finally {
+    clearTimeout(tid);
+    IN_FLIGHT = false;
+    if (PENDING_REFRESH) {
+      PENDING_REFRESH = false;
+      setTimeout(pollObsState, 40);
+    }
+  }
+}
+
+window.addEventListener("message", (ev) => {
+  if (ev && ev.data === "obs_refresh") pollObsState();
+});
+
+pollObsState();
+setInterval(pollObsState, 900);
+</script>
+</body>
+</html>

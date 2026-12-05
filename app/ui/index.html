@@ -1,0 +1,1128 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8" />
+<title>Brawlhalla Live-Tracker v0.89</title>
+<style>
+/* __INLINE_APP_CSS__ */
+</style>
+</head>
+<body class="layout-new">
+<div class="bg-layer">
+  <div id="bgCustomImg" class="bg-custom-img"></div>
+  <div id="bgDimLayer" class="bg-dim-overlay"></div>
+  <div class="bg-grid"></div>
+  <div class="bg-ring r1"></div>
+  <div class="bg-ring r2"></div>
+  <div class="bg-platform"></div>
+</div>
+
+<div class="app-root">
+  <!-- NEUES LAYOUT (VARIANTE 1): Schlanke Full-Width Topbar (exakt wie auf dem Foto) -->
+  <header id="newTopbar" class="new-topbar">
+    <div class="nt-left">
+      <button class="nt-burger" onclick="toggleSidebarCollapse()" title="Seitenleiste ein-/ausklappen">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+          <line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/>
+        </svg>
+      </button>
+    </div>
+
+    <div class="nt-right">
+      <div class="nt-profile-pill">
+        <span id="ntAvatar" class="nt-avatar">N</span>
+        <select id="profileSelectNew" onchange="onProfileChangedNew()" title="Aktives Profil wechseln"></select>
+      </div>
+
+      <button id="btnProfilePop" type="button" class="nt-ctrl-btn icon-only"
+              onclick="openProfileModal()" title="Accounts & Profile verwalten (neuen Account anlegen)">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
+          <circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/>
+        </svg>
+      </button>
+
+      <div id="statusPillNew" class="nt-live-pill" title="Live-Überwachung aktiv">
+        <span id="liveDotNew" class="live-dot"></span>
+        <span id="liveTextNew">Live</span>
+      </div>
+
+      <button class="nt-ctrl-btn" onclick="openObsModal()" title="OBS Stream-Overlay (Browserquelle)">
+        <span id="obsDotNew" class="srv-dot"></span>
+        <span>OBS</span>
+      </button>
+
+      <button id="notifBtnNew" class="nt-ctrl-btn icon-only" onclick="openNotifModal()" title="Unklare Spiele / Match korrigieren & nachtragen">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/>
+        </svg>
+        <span id="notifBadgeNew" class="nt-notif-badge">0</span>
+      </button>
+
+      <button id="btnSettingsPop" type="button" class="nt-ctrl-btn icon-only"
+              onclick="openSettingsModal()" title="Einstellungen (Theme, Import/Export, ID, Patchnotes & Layout)">
+        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+        </svg>
+      </button>
+
+      <button class="nt-play-btn" onclick="pyCall('launch_brawlhalla')">Spielen</button>
+    </div>
+  </header>
+
+<div class="app-body-row">
+  <!-- NEUES LAYOUT (VARIANTE 1): Nahtlose linke Seitenleiste (exakt wie auf dem Foto) -->
+  <aside id="newSidebar" class="new-sidebar">
+    <div class="sb-group">
+      <button id="sbUnranked" class="sb-btn active" onclick="switchMode('Unranked')" title="Unranked 1v1">
+        <span class="sb-ico">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="9"/><path d="M8.5 15.5l7-7"/>
+          </svg>
+        </span>
+        <span class="sb-label">Unranked</span>
+      </button>
+      <button id="sbRanked" class="sb-btn" onclick="switchMode('Ranked')" title="Ranked 1v1 (Season & Elo)">
+        <span class="sb-ico">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M2 18h20l-2-11-5 4-3-6-3 6-5-4-2 11z"/>
+          </svg>
+        </span>
+        <span class="sb-label">Ranked</span>
+      </button>
+      <button id="sbCustom" class="sb-btn" onclick="switchMode('Custom')" title="Custom 1v1">
+        <span class="sb-ico">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M14.5 17.5L3 6V3h3l11.5 11.5"/><path d="M13 19l6-6"/><path d="M16 16l4 4"/><path d="M19 21l2-2"/>
+          </svg>
+        </span>
+        <span class="sb-label">Custom</span>
+      </button>
+      <button id="sbSearch" class="sb-btn" onclick="openPlayerSearchTab()" title="Spieler suchen">
+        <span class="sb-ico">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
+          </svg>
+        </span>
+        <span class="sb-label">Suche</span>
+      </button>
+    </div>
+
+    <div class="sb-group">
+      <button class="sb-btn" onclick="openAccountStatsModal('All')" title="Account-Statistiken">
+        <span class="sb-ico">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/>
+          </svg>
+        </span>
+        <span class="sb-label">Stats</span>
+      </button>
+      <button class="sb-btn" onclick="openReplayFolderModal()" title="Replay-Ordner & Sofortzugriff">
+        <span class="sb-ico">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="4" width="18" height="16" rx="3"/><polygon points="10,9 16,12 10,15" fill="currentColor" stroke="none"/>
+          </svg>
+        </span>
+        <span class="sb-label">Replays</span>
+      </button>
+    </div>
+  </aside>
+
+<div class="app-shell">
+  <!-- ALTES LAYOUT (KLASSISCH): 1:1 bisherige Oberfläche -->
+  <div class="top-header">
+    <div class="brand">
+      <span>⚔️ Brawlhalla Live-Tracker</span>
+      <span class="ver-badge">v0.89</span>
+      <button class="btn-book" onclick="openChangelogModal()" title="Update-Log / Patchnotes anzeigen">📖</button>
+      <button class="btn-book" style="font-size:12px; padding:4px 9px; color:var(--accent);" onclick="openSettingsModal()" title="Einstellungen &amp; Werkzeuge öffnen (inkl. Layout-Wechsel)">⚙</button>
+    </div>
+    <div class="header-controls">
+      <span class="lbl-small">Aktives Profil (Ingame-Name):</span>
+      <select id="profileSelect" onchange="onProfileChanged()"></select>
+      <button class="btn-green" onclick="addProfilePrompt()">+ Profil</button>
+      <button class="btn-danger" onclick="deleteCurrentProfile()" title="Profil löschen">🗑</button>
+      <button style="color:var(--accent);" onclick="openAccountStatsModal('All')" title="Ausführliche Account-Statistiken öffnen">📊 Account-Stats</button>
+      <button style="color:#c084fc;" onclick="openObsModal()" title="OBS Stream-Overlay (Browserquelle) konfigurieren">🎥 OBS</button>
+      <label class="chk-wrap">
+        <input type="checkbox" id="autoSwitchChk" onchange="onAutoSwitchChanged()" />
+        Auto-Accountwechsel
+      </label>
+      <button class="btn-play" onclick="pyCall('launch_brawlhalla')">▶ Spielen</button>
+    </div>
+  </div>
+
+  <div class="mode-bar">
+    <div class="mode-tabs">
+      <button id="tabUnranked" class="mode-tab active" onclick="switchMode('Unranked')">🎮 Unranked 1v1</button>
+      <button id="tabRanked" class="mode-tab" onclick="switchMode('Ranked')">🏆 Ranked 1v1 (Season & Elo)</button>
+      <button id="tabCustom" class="mode-tab" onclick="switchMode('Custom')">⚔️ Custom 1v1</button>
+      <button id="tabSearch" class="mode-tab" onclick="openPlayerSearchTab()">🔍 Spieler suchen</button>
+    </div>
+    <div id="rankedControls" class="ranked-box">
+      <span id="seasonBadge" class="badge-season">📅 Aktuell: Season 42</span>
+      <span class="lbl-small" style="color:var(--text-muted)">Profil-Elo:</span>
+      <input type="text" id="eloInput" style="width:74px; text-align:center;" placeholder="1500" />
+      <button class="btn-amber" onclick="setManualElo()">Elo setzen</button>
+      <button onclick="quickSyncElo()" title="Aktuelle Ranked-1v1-Elo live abrufen (kein API-Key nötig)">🔄 Elo-Sync</button>
+      <button onclick="openApiModal()">⚙ Brawlhalla ID</button>
+    </div>
+  </div>
+
+  <div id="dashboardView">
+  <div class="filter-bar">
+    <div class="filter-left">
+      <span class="lbl-small" style="color:var(--text-muted); margin-right:4px;">Zeitraum:</span>
+      <button id="viewTag" class="view-btn active" onclick="switchView('Tag')">Pro Tag</button>
+      <button id="viewWoche" class="view-btn" onclick="switchView('Woche')">Pro Woche</button>
+      <button id="viewMonat" class="view-btn" onclick="switchView('Monat')">Pro Monat</button>
+
+      <button style="margin-left:8px; color:var(--accent);" onclick="testLatestReplay()">🔍 Replay testen</button>
+      <button onclick="openReplayFolderModal()" title="Replay-Ordner & Replays direkt ansehen">📁 Ordner</button>
+      <button style="color:#4ade80;" onclick="openImportExportModal()">💾 Import/Export</button>
+      <button id="notifBtn" onclick="openNotifModal()">🔔 Korrektur</button>
+      <button style="color:var(--accent);" onclick="openBgModal()">🎨 Hintergrund</button>
+    </div>
+    <div id="statusPill" class="status-pill">● Live-Überwachung aktiv</div>
+  </div>
+
+  <div class="kpi-grid">
+    <div class="kpi-card" style="--kpi-accent:#38bdf8;">
+      <div class="kpi-title">Matches:</div>
+      <div id="kpiMatches" class="kpi-val">0</div>
+    </div>
+    <div class="kpi-card kpi-sep-wl" style="--kpi-accent:#22c55e;">
+      <div class="kpi-title">Wins</div>
+      <div id="kpiWins" class="kpi-val">0</div>
+    </div>
+    <div class="kpi-card kpi-sep-wl" style="--kpi-accent:#ef4444;">
+      <div class="kpi-title">Losses</div>
+      <div id="kpiLosses" class="kpi-val">0</div>
+    </div>
+    <div class="kpi-card kpi-combined-wl" style="--kpi-accent:#ef4444;">
+      <div class="kpi-title">Bilanz:</div>
+      <div id="kpiBilanzVal" class="kpi-val">
+        <span style="color:#4ade80;">0W</span> <span style="color:rgba(248,250,252,0.5); font-weight:500;">/</span> <span style="color:#f87171;">0L</span>
+      </div>
+    </div>
+    <div class="kpi-card" style="--kpi-accent:#f59e0b;">
+      <div class="kpi-title">Winrate:</div>
+      <div id="kpiWinrate" class="kpi-val">0.0 % (0)</div>
+    </div>
+    <div id="kpiExtraCard" class="kpi-card kpi-elo-card" style="--kpi-accent:#c084fc;">
+      <div class="kpi-elo-body">
+        <div class="kpi-elo-text">
+          <div id="kpiExtraTitle" class="kpi-title">Quits / Disconnects</div>
+          <div id="kpiExtraVal" class="kpi-val">0 Q / 0 DC</div>
+        </div>
+        <div id="kpiRankCrest" class="kpi-rank-crest" style="display:none;"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="main-grid">
+    <div class="charts-col">
+      <div class="chart-panel">
+        <div class="new-chart-hdr">
+          <span class="new-chart-title">Wins vs. Losses</span>
+          <div class="seg-pill">
+            <button id="newViewTag" class="seg-btn active" onclick="switchView('Tag')">Tag</button>
+            <span class="seg-sep"></span>
+            <button id="newViewWoche" class="seg-btn" onclick="switchView('Woche')">Woche</button>
+            <span class="seg-sep"></span>
+            <button id="newViewMonat" class="seg-btn" onclick="switchView('Monat')">Monat</button>
+          </div>
+        </div>
+        <canvas id="barChart" class="chart-canvas"></canvas>
+        <div id="barChartTooltip" class="chart-tooltip"></div>
+      </div>
+
+      <div class="chart-panel">
+        <div class="new-chart-hdr">
+          <span id="newLineChartTitle" class="new-chart-title">Ranked 1v1 Elo</span>
+          <div id="newRankedActions" style="display:none; align-items:center; gap:6px;">
+            <button class="elo-sync-pill" onclick="quickSyncElo()" title="Aktuelle Ranked-1v1-Elo live abrufen">🔄 Elo-Sync</button>
+            <button id="btnEloQuickPop" type="button" class="elo-sync-pill" style="padding:4px 8px;"
+                    onclick="openEloQuickModal()" title="Elo manuell setzen oder Brawlhalla ID ändern">✏</button>
+          </div>
+        </div>
+        <canvas id="lineChart" class="chart-canvas"></canvas>
+        <div id="lineChartTooltip" class="chart-tooltip"></div>
+        <div id="rankedGateOverlay" class="ranked-gate-overlay">
+          <div style="font-size:15px; font-weight:800; color:var(--text-main);">🏆 Ranked-Elo-Graph einrichten</div>
+          <div style="font-size:12.5px; color:var(--text-muted); max-width:420px; line-height:1.45;">
+            Gib für diesen neuen Account deine <b>Brawlhalla ID</b> ein <span class="rec-badge">Empfohlen</span>, um den Ranked-Verlauf automatisch zu synchronisieren – oder nutze den <b>✏</b>-Stift.
+          </div>
+          <div style="display:flex; gap:8px; flex-wrap:wrap; justify-content:center; margin-top:2px;">
+            <button class="btn-green" style="padding:8px 14px; font-size:12.5px;" onclick="openRankedSetupModal()">🏆 Brawlhalla ID eingeben</button>
+            <button style="padding:8px 14px; font-size:12.5px;" onclick="dismissRankedSetupPrompt(false)">Später über ✏ Stift</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="right-col">
+      <!-- NEUES LAYOUT: Einheitliches hohes 'Verlauf | Log'-Panel (exakt wie auf dem Foto!) -->
+      <div class="new-right-unified">
+        <div class="nru-hdr">
+          <div class="nru-tabs">
+            <button id="nruTabVerlauf" class="nru-tab active" onclick="switchRightPanelTab('verlauf')">Verlauf</button>
+            <span class="nru-pipe">|</span>
+            <button id="nruTabLog" class="nru-tab" onclick="switchRightPanelTab('log')">Log</button>
+          </div>
+          <div class="nru-hdr-right">
+            <div id="nruSubToggle" class="nru-sub-pill" title="Zwischen Einzel-Matches (wie Foto) und Zeitraum-Tabelle wechseln">
+              <button id="nruSubMatches" class="nru-sub-btn active" onclick="switchVerlaufSubMode('matches')">Matches</button>
+              <button id="nruSubDays" class="nru-sub-btn" onclick="switchVerlaufSubMode('days')">Tage</button>
+            </div>
+            <button id="btnRightPop" type="button" class="nru-dots-btn"
+                    onclick="openRightToolsModal()" title="Optionen (.TXT laden, Korrektur, Export)">⋯</button>
+          </div>
+        </div>
+
+        <!-- Ansicht A: Einzel-Matches mit horizontalen Trennlinien & W/L-Badges (exakt wie auf dem Foto) -->
+        <div id="nruMatchesPane" style="flex:1; min-height:0; display:flex; flex-direction:column;">
+          <div class="nru-col-head">
+            <span>Datum / Zeit</span>
+            <span>Gegner</span>
+            <span style="text-align:right;">W / L</span>
+          </div>
+          <div id="nruMatchList" class="nru-list-scroll"></div>
+        </div>
+
+        <!-- Ansicht B: Gruppierte Zeitraum-Tabelle (Tag / Woche / Monat) -->
+        <div id="nruDaysPane" style="flex:1; min-height:0; display:none; flex-direction:column;">
+          <div class="nru-list-scroll">
+            <table>
+              <thead>
+                <tr>
+                  <th>Zeitraum / Match</th>
+                  <th>Sp.</th>
+                  <th>W</th>
+                  <th>L</th>
+                  <th>Win%</th>
+                  <th>Netto</th>
+                </tr>
+              </thead>
+              <tbody id="treeBodyNew"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Ansicht C: Rohtext-Log zum Kopieren -->
+        <div id="nruLogPane" class="nru-log-wrap">
+          <div style="display:flex; align-items:center; justify-content:space-between; font-size:11.5px; color:var(--text-muted);">
+            <span id="logTitleNew">📜 Letzte Matches</span>
+            <button style="padding:4px 9px; font-size:11px;" onclick="importTxtPrompt()">📂 .TXT laden</button>
+          </div>
+          <textarea id="logBoxNew" class="nru-log-area" readonly spellcheck="false" title="Namen markieren und mit Strg+C kopieren"></textarea>
+        </div>
+      </div>
+
+      <!-- ALTES LAYOUT: Klassische Tabelle + Text-Log darunter (1:1 Original) -->
+      <div class="classic-right-wrap" style="display:flex; flex-direction:column; gap:12px; flex:1;">
+        <div class="table-panel">
+          <div class="table-scroll">
+          <table>
+            <thead>
+              <tr>
+                <th>Zeitraum / Match (2x Klick)</th>
+                <th>Spiele</th>
+                <th>W</th>
+                <th>L</th>
+                <th>Win%</th>
+                <th>Netto</th>
+              </tr>
+            </thead>
+            <tbody id="treeBody"></tbody>
+          </table>
+          </div>
+        </div>
+
+        <div class="log-panel">
+          <div class="log-hdr">
+            <span id="logTitle">📜 Letzte Matches</span>
+            <button onclick="importTxtPrompt()">📂 .TXT laden</button>
+          </div>
+          <textarea id="logBox" class="log-box" readonly spellcheck="false" title="Namen markieren und mit Strg+C kopieren"></textarea>
+        </div>
+      </div>
+    </div>
+  </div>
+  </div>
+
+  <div id="playerSearchView" style="display:none; flex:1; flex-direction:column;">
+    <div class="ps-search-panel">
+      <div class="ps-search-row">
+        <input type="text" id="psQueryInput" style="flex:1; min-width:240px; padding:8px 12px; font-size:13px;"
+               placeholder="Name, Brawlhalla-ID (z. B. 49856859) oder Corehalla-Link einfügen..."
+               onkeydown="if(event.key==='Enter') runPlayerSearch()"
+               onpaste="setTimeout(handlePsUrlPaste, 25)" />
+        <select id="psRegionSelect" style="padding:8px 10px;">
+          <option value="EU">Region: EU</option>
+          <option value="ALL">Region: Alle</option>
+          <option value="US-E">Region: US-E</option>
+          <option value="US-W">Region: US-W</option>
+          <option value="SEA">Region: SEA</option>
+          <option value="BRZ">Region: BRZ</option>
+          <option value="AUS">Region: AUS</option>
+          <option value="JPN">Region: JPN</option>
+          <option value="ME">Region: ME</option>
+          <option value="SA">Region: SA</option>
+        </select>
+        <button class="btn-play" onclick="runPlayerSearch()">🔍 Suchen</button>
+        <button onclick="openCorehallaSearch()" style="padding:8px 12px; font-size:12.5px; color:var(--accent);" title="Spieler auf Corehalla im Browser suchen (kopiert eingegebenen Namen automatisch) – danach Profil-Link oder ID einfach hier einfügen">🌐 Corehalla</button>
+      </div>
+      <div id="psRecentBar" class="ps-recent-wrap"></div>
+      <div id="psStatusMsg" style="margin-top:8px; font-size:12px; color:var(--accent); font-weight:700;"></div>
+      <div id="psCandidates" class="ps-cand-grid"></div>
+    </div>
+    <div id="psResultArea"></div>
+  </div>
+</div>
+</div>
+</div>
+
+<div id="detailModal" class="modal-backdrop" onclick="if(event.target===this)closeModal('detailModal')">
+  <div class="modal-card">
+    <div class="modal-hdr">
+      <div>
+        <span id="detOutcome" style="font-size:17px; font-weight:800;">WIN</span>
+        <span id="detMode" style="font-size:12px; color:var(--text-muted); margin-left:8px;">Unranked 1v1</span>
+      </div>
+      <div style="display:flex; align-items:center; gap:10px;">
+        <span id="detMetaRight" style="font-size:12px; font-weight:700; color:var(--text-muted);"></span>
+        <button onclick="closeModal('detailModal')">✕</button>
+      </div>
+    </div>
+    <div id="detContent" class="vs-grid"></div>
+  </div>
+</div>
+
+<div id="bgModal" class="modal-backdrop" onclick="if(event.target===this)closeModal('bgModal')">
+  <div class="modal-card settings-modal-card wide">
+    <div class="settings-hdr">
+      <div class="settings-hdr-left">
+        <div class="settings-hdr-ico">🎨</div>
+        <div>
+          <div class="settings-hdr-title"><span>Hintergrund, Theme &amp; Konturen</span></div>
+          <div class="settings-hdr-sub">Alle Bereiche einzeln aufklappbar – dein Auf-/Zuklapp-Zustand wird automatisch gemerkt</div>
+        </div>
+      </div>
+      <button class="settings-close-btn" onclick="closeModal('bgModal')" title="Schließen">✕</button>
+    </div>
+
+    <div class="settings-cols">
+      <div style="display:flex; flex-direction:column; gap:10px;">
+        <details id="accBgTheme" class="bg-acc" ontoggle="onBgAccToggle(this)">
+          <summary class="bg-acc-sum">
+            <span class="bg-acc-left">🎨 Farb-Theme auswählen</span>
+            <span class="bg-acc-right">
+              <span id="accBadgeTheme" class="bg-acc-badge">Campfire Winter</span>
+              <span class="bg-acc-chev">▸</span>
+            </span>
+          </summary>
+          <div class="bg-acc-body">
+            <div style="display:flex; flex-direction:column; gap:2px;">
+              <div id="opt_default" class="theme-option" onclick="selectTheme('default')">
+                <label style="font-size:13px;"><input type="radio" name="themeRadio" id="th_default" value="default" /> Default (Original)</label>
+                <span style="color:#38bdf8;">■ ■ ●</span>
+              </div>
+              <div id="opt_deep_blue_arena" class="theme-option" onclick="selectTheme('deep_blue_arena')">
+                <label style="font-size:13px;"><input type="radio" name="themeRadio" id="th_deep_blue_arena" value="deep_blue_arena" /> Deep Blue Arena (Blau)</label>
+                <span style="color:#2563eb;">■ ■ ●</span>
+              </div>
+              <div id="opt_small_big_world" class="theme-option" onclick="selectTheme('small_big_world')">
+                <label style="font-size:13px;"><input type="radio" name="themeRadio" id="th_small_big_world" value="small_big_world" /> Small Big World</label>
+                <span style="color:#2dd4bf;">■ ■ ●</span>
+              </div>
+              <div id="opt_demonisle" class="theme-option" onclick="selectTheme('demonisle')">
+                <label style="font-size:13px;"><input type="radio" name="themeRadio" id="th_demonisle" value="demonisle" /> Demonisle</label>
+                <span style="color:#fb7185;">■ ■ ●</span>
+              </div>
+              <div id="opt_custom" class="theme-option" onclick="selectTheme('custom')">
+                <label style="font-size:13px;"><input type="radio" name="themeRadio" id="th_custom" value="custom" /> Custom (Eigene Farben)</label>
+                <span style="color:var(--accent);">■ ■ ●</span>
+              </div>
+            </div>
+          </div>
+        </details>
+
+        <details id="accBgPresets" class="bg-acc" data-default-open="1" open ontoggle="onBgAccToggle(this)">
+          <summary class="bg-acc-sum">
+            <span class="bg-acc-left">⭐ Gespeicherte Designs</span>
+            <span class="bg-acc-right">
+              <span id="accBadgePresets" class="bg-acc-badge">6 Designs</span>
+              <span class="bg-acc-chev">▸</span>
+            </span>
+          </summary>
+          <div class="bg-acc-body">
+            <div id="savedPresetsWrap" style="display:none;">
+              <div id="savedPresetsList" class="saved-presets-grid"></div>
+            </div>
+            <div style="border-top:1px solid rgba(148,163,184,0.16); padding-top:10px;">
+              <div style="font-size:12px; font-weight:700; color:var(--text-muted); margin-bottom:6px;">💾 Aktuelles Design speichern</div>
+              <div style="display:flex; gap:6px; align-items:center;">
+                <input type="text" id="presetNameInput" maxlength="36" style="flex:1; padding:7px 10px; font-size:12.5px;"
+                       placeholder="Name eingeben (z. B. Neon Dark)..."
+                       onkeydown="if(event.key==='Enter') saveCurrentThemePreset()" />
+                <button class="btn-green" style="padding:7px 12px; font-size:12.5px; white-space:nowrap;" onclick="saveCurrentThemePreset()">💾 Speichern</button>
+              </div>
+              <div id="presetStatusMsg" style="font-size:11.5px; font-weight:700; margin-top:5px; min-height:15px; color:var(--accent);"></div>
+            </div>
+          </div>
+        </details>
+
+        <details id="accBgCustomColors" class="bg-acc" ontoggle="onBgAccToggle(this)">
+          <summary class="bg-acc-sum">
+            <span class="bg-acc-left">🎛 Eigene Custom-Farben</span>
+            <span class="bg-acc-right">
+              <span id="accBadgeColors" class="bg-acc-badge">Custom</span>
+              <span class="bg-acc-chev">▸</span>
+            </span>
+          </summary>
+          <div class="bg-acc-body">
+            <div class="color-row" style="margin-top:0;">
+              <span>Hintergrund (BG):</span>
+              <div style="display:flex; gap:6px; align-items:center;">
+                <input type="color" id="custBgPicker" onchange="syncCustomPicker('bg')" />
+                <input type="text" id="custBgHex" style="width:88px;" />
+              </div>
+            </div>
+            <div class="color-row">
+              <span>Vordergrund / Boxen:</span>
+              <div style="display:flex; gap:6px; align-items:center;">
+                <input type="color" id="custFgPicker" onchange="syncCustomPicker('fg')" />
+                <input type="text" id="custFgHex" style="width:88px;" />
+              </div>
+            </div>
+            <div class="color-row">
+              <span>Akzent / Rahmen:</span>
+              <div style="display:flex; gap:6px; align-items:center;">
+                <input type="color" id="custAccPicker" onchange="syncCustomPicker('acc')" />
+                <input type="text" id="custAccHex" style="width:88px;" />
+              </div>
+            </div>
+            <div style="margin-top:6px; display:flex; justify-content:space-between; gap:8px;">
+              <button onclick="selectTheme('default')">↺ Auf Default</button>
+              <button class="btn-green" onclick="applyCustomColors()">Custom anwenden</button>
+            </div>
+          </div>
+        </details>
+      </div>
+
+      <div style="display:flex; flex-direction:column; gap:10px;">
+        <details id="accBgImage" class="bg-acc" ontoggle="onBgAccToggle(this)">
+          <summary class="bg-acc-sum">
+            <span class="bg-acc-left">🖼 Eigenes Hintergrundbild &amp; Boxen</span>
+            <span class="bg-acc-right">
+              <span id="accBadgeImg" class="bg-acc-badge">50 % · 6 px</span>
+              <span class="bg-acc-chev">▸</span>
+            </span>
+          </summary>
+          <div class="bg-acc-body">
+            <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; font-size:12.5px;">
+              <span id="bgImgName" style="color:var(--text-muted); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-width:190px;">Kein Bild gewählt</span>
+              <div style="display:flex; gap:6px;">
+                <button onclick="chooseBgImage()">📁 Bild wählen</button>
+                <button class="btn-danger" onclick="clearBgImage()" title="Hintergrundbild entfernen">✕</button>
+              </div>
+            </div>
+            <div>
+              <div style="display:flex; justify-content:space-between; font-size:12px; color:var(--text-muted); margin-bottom:4px;">
+                <span>Abdunklung (Deckkraft-Schleier):</span>
+                <b id="bgDimVal" style="color:var(--text-main);">50 %</b>
+              </div>
+              <input type="range" id="bgDimSlider" min="0" max="95" value="50" style="width:100%; accent-color:var(--accent); cursor:pointer;"
+                     oninput="previewBgDim(this.value)" onchange="saveBgDim(this.value)" />
+            </div>
+            <div>
+              <div style="display:flex; justify-content:space-between; font-size:12px; color:var(--text-muted); margin-bottom:4px;">
+                <span>Unschärfe (Graphen, Verlauf &amp; Kästchen):</span>
+                <b id="chartBlurVal" style="color:var(--text-main);">6 px</b>
+              </div>
+              <input type="range" id="chartBlurSlider" min="0" max="24" value="6" style="width:100%; accent-color:var(--accent); cursor:pointer;"
+                     oninput="previewChartBlur(this.value)" onchange="saveChartBlur(this.value)" />
+            </div>
+            <div>
+              <div style="display:flex; justify-content:space-between; font-size:12px; color:var(--text-muted); margin-bottom:4px;">
+                <span>Deckkraft (Graphen, Verlauf &amp; Kästchen):</span>
+                <b id="chartAlphaVal" style="color:var(--text-main);">47 %</b>
+              </div>
+              <input type="range" id="chartAlphaSlider" min="0" max="100" value="47" style="width:100%; accent-color:var(--accent); cursor:pointer;"
+                     oninput="previewChartAlpha(this.value)" onchange="saveChartAlpha(this.value)" />
+            </div>
+          </div>
+        </details>
+
+        <details id="accBgWindows" class="bg-acc" ontoggle="onBgAccToggle(this)">
+          <summary class="bg-acc-sum">
+            <span class="bg-acc-left">🪟 Fenster-Optik (Einstellungen, OBS)</span>
+            <span class="bg-acc-right">
+              <span id="accBadgeWindows" class="bg-acc-badge">10 % · 20 px</span>
+              <span class="bg-acc-chev">▸</span>
+            </span>
+          </summary>
+          <div class="bg-acc-body">
+            <div>
+              <div style="display:flex; justify-content:space-between; font-size:12px; color:var(--text-muted); margin-bottom:4px;">
+                <span>Deckkraft aller Fenster:</span>
+                <b id="modalAlphaVal" style="color:var(--text-main);">10 %</b>
+              </div>
+              <input type="range" id="modalAlphaSlider" min="0" max="100" value="10" style="width:100%; accent-color:var(--accent); cursor:pointer;"
+                     oninput="previewModalAlpha(this.value)" onchange="saveModalAlpha(this.value)" />
+            </div>
+            <div>
+              <div style="display:flex; justify-content:space-between; font-size:12px; color:var(--text-muted); margin-bottom:4px;">
+                <span>Hintergrund-Blur aller Fenster:</span>
+                <b id="modalBlurVal" style="color:var(--text-main);">20 px</b>
+              </div>
+              <input type="range" id="modalBlurSlider" min="0" max="24" value="20" style="width:100%; accent-color:var(--accent); cursor:pointer;"
+                     oninput="previewModalBlur(this.value)" onchange="saveModalBlur(this.value)" />
+              <div class="contour-hint">Gilt live für Einstellungen, OBS, Stats, Replays, Match-Details &amp; alle weiteren Fenster (0 px = 0 % Blur-GPU-Last).</div>
+            </div>
+            <div style="display:flex; justify-content:flex-end;">
+              <button type="button" style="font-size:11.5px; padding:5px 10px;" onclick="syncModalLookFromDashboard()" title="Übernimmt die aktuellen Deckkraft- & Blur-Werte der Dashboard-Boxen">🔗 Von Dashboard-Boxen übernehmen</button>
+            </div>
+          </div>
+        </details>
+
+        <details id="accBgContours" class="bg-acc" data-default-open="1" open ontoggle="onBgAccToggle(this)">
+          <summary class="bg-acc-sum">
+            <span class="bg-acc-left">✨ Animierte Konturen</span>
+            <span class="bg-acc-right">
+              <span id="accBadgeContours" class="bg-acc-badge">Aus</span>
+              <span class="bg-acc-chev">▸</span>
+            </span>
+          </summary>
+          <div class="bg-acc-body">
+            <div>
+              <div style="display:flex; justify-content:space-between; font-size:12.5px; color:var(--text-muted); margin-bottom:4px;">
+                <span>Ausprägung / Bereich:</span>
+                <b id="contourLevelVal" style="color:var(--text-main);">0 – Aus</b>
+              </div>
+              <input type="range" id="contourLevelSlider" min="0" max="4" step="1" value="0" style="width:100%; accent-color:var(--accent); cursor:pointer;"
+                     oninput="previewContourLevel(this.value)" onchange="saveContourLevel(this.value)" />
+              <div style="display:flex; justify-content:space-between; font-size:10.5px; color:var(--text-muted); margin-top:2px;">
+                <span>Aus</span><span>Boxen</span><span>+ Rahmen</span><span>+ KPIs</span><span>Alle</span>
+              </div>
+              <div class="contour-hint">Geringe GPU-Last – steigt leicht mit der Anzahl aktiver Boxen (Aus = 0 %).</div>
+            </div>
+
+            <div>
+              <div style="display:flex; justify-content:space-between; font-size:12.5px; color:var(--text-muted); margin-bottom:4px;">
+                <span>Deckkraft (Intensität):</span>
+                <b id="contourOpacityVal" style="color:var(--text-main);">45 %</b>
+              </div>
+              <input type="range" id="contourOpacitySlider" min="10" max="100" step="1" value="45" style="width:100%; accent-color:var(--accent); cursor:pointer;"
+                     oninput="previewContourOpacity(this.value)" onchange="saveContourOpacity(this.value)" />
+              <div class="contour-hint">Kein Mehrverbrauch – ändert nur die Sichtbarkeit.</div>
+            </div>
+
+            <div>
+              <div style="display:flex; justify-content:space-between; font-size:12.5px; color:var(--text-muted); margin-bottom:4px;">
+                <span>Geschwindigkeit:</span>
+                <b id="contourSpeedVal" style="color:var(--text-main);">100 %</b>
+              </div>
+              <input type="range" id="contourSpeedSlider" min="25" max="250" step="5" value="100" style="width:100%; accent-color:var(--accent); cursor:pointer;"
+                     oninput="previewContourSpeed(this.value)" onchange="saveContourSpeed(this.value)" />
+              <div style="display:flex; justify-content:space-between; font-size:10.5px; color:var(--text-muted); margin-top:2px;">
+                <span>Langsam (25 %)</span><span>Normal (100 %)</span><span>Schnell (250 %)</span>
+              </div>
+              <div class="contour-hint">Kein Mehrverbrauch – läuft flüssig direkt auf der GPU.</div>
+            </div>
+
+            <div>
+              <div style="display:flex; justify-content:space-between; font-size:12.5px; color:var(--text-muted); margin-bottom:4px;">
+                <span>Weichzeichner (Glow-Blur):</span>
+                <b id="contourBlurVal" style="color:var(--text-main);">4 px</b>
+              </div>
+              <input type="range" id="contourBlurSlider" min="0" max="16" step="1" value="4" style="width:100%; accent-color:var(--accent); cursor:pointer;"
+                     oninput="previewContourBlur(this.value)" onchange="saveContourBlur(this.value)" />
+              <div style="display:flex; justify-content:space-between; font-size:10.5px; color:var(--text-muted); margin-top:2px;">
+                <span>Scharf (0 px)</span><span>Weich (4 px)</span><span>Stark (16 px)</span>
+              </div>
+              <div class="contour-hint">Größter GPU-Faktor – ab 8 px spürbar mehr GPU-Last (0 px = sehr sparsam).</div>
+            </div>
+
+            <div>
+              <div style="display:flex; justify-content:space-between; font-size:12.5px; color:var(--text-muted); margin-bottom:4px;">
+                <span>Dicke (Rahmenbreite):</span>
+                <b id="contourThickVal" style="color:var(--text-main);">2,0 px</b>
+              </div>
+              <input type="range" id="contourThickSlider" min="1" max="5" step="0.5" value="2" style="width:100%; accent-color:var(--accent); cursor:pointer;"
+                     oninput="previewContourThickness(this.value)" onchange="saveContourThickness(this.value)" />
+              <div style="display:flex; justify-content:space-between; font-size:10.5px; color:var(--text-muted); margin-top:2px;">
+                <span>Fein (1 px)</span><span>Standard (2 px)</span><span>Kräftig (5 px)</span>
+              </div>
+              <div class="contour-hint">Kein Mehrverbrauch – ändert nur die Dicke der Leuchtlinie.</div>
+            </div>
+          </div>
+        </details>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="notifModal" class="modal-backdrop" onclick="if(event.target===this)closeModal('notifModal')">
+  <div class="modal-card" style="max-width: 650px;">
+    <div class="modal-hdr">
+      <div style="font-weight:800; font-size:15px;">🔔 Unklare Spiele / Korrektur</div>
+      <button onclick="closeModal('notifModal')">✕</button>
+    </div>
+    <div id="notifBody" style="font-size:12.5px; color:var(--text-muted); line-height:1.5;"></div>
+  </div>
+</div>
+
+<div id="ioModal" class="modal-backdrop" onclick="if(event.target===this)closeModal('ioModal')">
+  <div class="modal-card settings-modal-card">
+    <div class="settings-hdr">
+      <div class="settings-hdr-left">
+        <div id="ioHdrIco" class="settings-hdr-ico">💾</div>
+        <div>
+          <div class="settings-hdr-title"><span id="ioTitle">Import / Export &amp; Mappings</span></div>
+          <div id="ioSubtitle" class="settings-hdr-sub">Match-Daten, Backups &amp; eigene Zuordnungen verwalten</div>
+        </div>
+      </div>
+      <button class="settings-close-btn" onclick="closeModal('ioModal')" title="Schließen">✕</button>
+    </div>
+    <div id="ioBody" style="display:flex; flex-direction:column; gap:12px; font-size:13.5px;"></div>
+  </div>
+</div>
+
+<div id="colorEditModal" class="modal-backdrop" onclick="if(event.target===this)closeModal('colorEditModal')">
+  <div class="modal-card compact">
+    <div class="modal-hdr">
+      <div id="colorEditTitle" style="font-weight:800; font-size:15px;">🎨 Farbe zuordnen</div>
+      <button onclick="closeModal('colorEditModal')">✕</button>
+    </div>
+    <div style="display:flex; flex-direction:column; gap:10px; font-size:12.5px;">
+      <div style="color:var(--text-muted); font-size:11.5px;">Einmal speichern – ab sofort wird diese Farb-ID in allen alten &amp; neuen Matches automatisch erkannt.</div>
+      <div style="display:flex; flex-direction:column; gap:4px;">
+        <label style="font-weight:700;">Farbname:</label>
+        <input type="text" id="editColorName" placeholder="z. B. Skyforged, Gala, Esports v4..." />
+      </div>
+      <div style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
+        <label style="font-weight:700;">Farbton (Indikator):</label>
+        <div style="display:flex; gap:6px; align-items:center;">
+          <input type="color" id="editColorPicker" onchange="document.getElementById('editColorHex').value=this.value" />
+          <input type="text" id="editColorHex" style="width:88px;" value="#38bdf8" oninput="if(/^#[0-9a-fA-F]{6}$/.test(this.value))document.getElementById('editColorPicker').value=this.value" />
+        </div>
+      </div>
+      <div>
+        <div style="font-size:11px; font-weight:700; color:var(--text-muted); margin-bottom:5px;">Schnellauswahl (1 Klick):</div>
+        <div id="colorPresetPills" style="display:flex; flex-wrap:wrap; gap:5px;"></div>
+      </div>
+      <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:4px;">
+        <button onclick="closeModal('colorEditModal')">Abbrechen</button>
+        <button class="btn-green" onclick="saveColorEdit()">Speichern</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div id="accountStatsModal" class="modal-backdrop" onclick="if(event.target===this)closeModal('accountStatsModal')">
+  <div class="modal-card" style="max-width: 760px;">
+    <div class="modal-hdr">
+      <div>
+        <span id="accStatsTitle" style="font-weight:800; font-size:16px;">📊 Account-Stats</span>
+        <span id="accStatsSub" style="font-size:12px; color:var(--text-muted); margin-left:8px;"></span>
+      </div>
+      <button onclick="closeModal('accountStatsModal')">✕</button>
+    </div>
+    <div class="acc-view-tabs">
+      <button id="accViewOverview" class="acc-view-btn active" onclick="setAccView('overview')">📊 Übersicht</button>
+      <button id="accViewWeapons" class="acc-view-btn" onclick="setAccView('weapons')">⚔️ Waffen</button>
+    </div>
+    <div class="acc-filter-bar">
+      <button id="accFiltAll" class="acc-filter-btn active" onclick="openAccountStatsModal('All')">Alle Modi</button>
+      <button id="accFiltUnranked" class="acc-filter-btn" onclick="openAccountStatsModal('Unranked')">Unranked 1v1</button>
+      <button id="accFiltRanked" class="acc-filter-btn" onclick="openAccountStatsModal('Ranked')">Ranked 1v1</button>
+      <button id="accFiltCustom" class="acc-filter-btn" onclick="openAccountStatsModal('Custom')">Custom 1v1</button>
+    </div>
+    <div id="accStatsBody"></div>
+  </div>
+</div>
+
+<div id="historyImportModal" class="modal-backdrop" onclick="if(event.target===this)closeHistoryImport(false)">
+  <div class="modal-card" style="max-width: 520px;">
+    <div class="modal-hdr">
+      <div><span style="font-weight:800; font-size:16px;">📥 Alte Matches übernehmen</span></div>
+      <button onclick="closeHistoryImport(false)">✕</button>
+    </div>
+    <div id="historyImportBody"></div>
+  </div>
+</div>
+
+<div id="changelogModal" class="modal-backdrop" onclick="if(event.target===this)closeModal('changelogModal')">
+  <div class="modal-card settings-modal-card">
+    <div class="settings-hdr">
+      <div class="settings-hdr-left">
+        <div class="settings-hdr-ico">📖</div>
+        <div>
+          <div class="settings-hdr-title">
+            <span>Update-Log &amp; Patchnotes</span>
+            <span class="ver-badge" style="font-size:12px; padding:3px 9px;">v0.89</span>
+          </div>
+          <div class="settings-hdr-sub">Alle Neuerungen und Verbesserungen im Überblick</div>
+        </div>
+      </div>
+      <button class="settings-close-btn" onclick="closeModal('changelogModal')" title="Schließen">✕</button>
+    </div>
+    <div id="changelogBody" class="cl-list" data-no-i18n></div>
+  </div>
+</div>
+
+<div id="copyToast" class="copy-toast"></div>
+<div id="rankBadgeTooltip" class="rank-tooltip"></div>
+
+<div id="replayFolderModal" class="modal-backdrop" onclick="if(event.target===this)closeModal('replayFolderModal')">
+  <div class="modal-card" style="max-width: 860px;">
+    <div class="modal-hdr">
+      <div style="display:flex; align-items:center; gap:8px;">
+        <span style="font-weight:800; font-size:16px;">📁 Replay-Ordner &amp; Sofortzugriff</span>
+        <span id="rfCountBadge" class="ver-badge">0 Replays</span>
+      </div>
+      <button onclick="closeModal('replayFolderModal')">✕</button>
+    </div>
+    <div style="display:flex; flex-direction:column; gap:10px;">
+      <div class="rf-toolbar">
+        <div style="flex:1; min-width:220px;">
+          <div style="font-size:10.5px; color:var(--text-muted); font-weight:700;">Aktueller Replay-Pfad:</div>
+          <div id="rfPathLabel" class="rf-path">%USERPROFILE%\BrawlhallaReplays</div>
+        </div>
+        <div style="display:flex; gap:6px; flex-wrap:wrap;">
+          <button class="btn-green" onclick="openReplayDirInExplorer()" title="Ordner direkt im Windows Explorer öffnen">📂 Im Explorer öffnen</button>
+          <button style="color:var(--accent);" onclick="refreshAndSortReplays()" title="Replays neu einlesen & Custom-Matches sofort sortieren">🔄 Neu laden &amp; Sortieren</button>
+          <button onclick="changeReplayDirFromModal()" title="Anderen Ordner auswählen">⚙ Pfad ändern</button>
+          <button onclick="openHistoryImport(true)" title="Ältere Replays aus dem Ordner auf einmal in den Tracker übernehmen">📥 Alte Matches übernehmen</button>
+          <button id="rfResetPathBtn" style="display:none;" onclick="resetDefaultReplayDir()" title="Zurück zum Standard-BrawlhallaReplays-Ordner">↩ Standard</button>
+        </div>
+      </div>
+      <div style="display:flex; align-items:center; justify-content:space-between; gap:8px; flex-wrap:wrap;">
+        <div style="display:flex; gap:6px; flex-wrap:wrap;">
+          <button id="rfFiltAll" class="acc-filter-btn active" onclick="setReplayFilter('All')">Alle</button>
+          <button id="rfFiltUnranked" class="acc-filter-btn" onclick="setReplayFilter('Unranked')">Unranked</button>
+          <button id="rfFiltRanked" class="acc-filter-btn" onclick="setReplayFilter('Ranked')">Ranked</button>
+          <button id="rfFiltCustom" class="acc-filter-btn" onclick="setReplayFilter('Custom')">Custom</button>
+          <button id="rfFiltOther" class="acc-filter-btn" onclick="setReplayFilter('Other')">Sonstige</button>
+        </div>
+        <input type="text" id="rfSearchInput" style="width:240px; padding:5px 10px; font-size:12px;"
+               placeholder="Nach Gegner, Map, Datei suchen..." oninput="renderReplayFolderList()" />
+      </div>
+      <div id="rfStatusMsg" style="font-size:11.5px; color:var(--accent); font-weight:700; min-height:16px;"></div>
+      <div id="rfListBox" class="rf-list"></div>
+    </div>
+  </div>
+</div>
+
+<div id="obsModal" class="modal-backdrop" onclick="if(event.target===this)closeModal('obsModal')">
+  <div class="modal-card" style="max-width: 660px;">
+    <div class="modal-hdr">
+      <div style="display:flex; align-items:center; gap:8px;">
+        <span style="font-weight:800; font-size:16px;">🎥 OBS Stream-Overlay (Browserquelle)</span>
+        <span id="obsStatusBadge" class="ver-badge">Aus</span>
+      </div>
+      <button onclick="closeModal('obsModal')">✕</button>
+    </div>
+    <div id="obsModalBody" style="display:flex; flex-direction:column; gap:11px; font-size:12.5px;"></div>
+  </div>
+</div>
+
+<!-- ACCOUNT- & PROFIL-FENSTER (⋯ 3 Punkte & + Profil) – 100% WebView2-stabil ohne window.prompt() -->
+<div id="profileModal" class="modal-backdrop" onclick="if(event.target===this)closeModal('profileModal')">
+  <div class="modal-card compact">
+    <div class="modal-hdr">
+      <div style="display:flex; align-items:center; gap:8px;">
+        <span style="font-weight:800; font-size:15.5px;">👤 Accounts &amp; Profile</span>
+      </div>
+      <button onclick="closeModal('profileModal')">✕</button>
+    </div>
+
+    <div style="display:flex; flex-direction:column; gap:12px;">
+      <div style="background:var(--bg-sub); border:1px solid var(--accent); border-radius:12px; padding:12px; display:flex; flex-direction:column; gap:8px;">
+        <div style="font-size:12px; font-weight:800; color:var(--accent);">➕ Neuen Account / Profil erstellen</div>
+        <div style="font-size:11.5px; color:var(--text-muted); line-height:1.4;">
+          Gib deinen <b style="color:var(--text-main);">echten Brawlhalla Ingame-Namen</b> ein (für automatische Replay-Erkennung) – optional direkt mit Brawlhalla ID oder Corehalla-Link.
+        </div>
+        <input type="text" id="newProfileNameInput" style="width:100%; padding:8px 10px; font-size:13px;"
+               placeholder="Echter Brawlhalla Ingame-Name (Pflicht)..."
+               onkeydown="if(event.key==='Enter') submitNewProfileFromModal()" />
+        <div style="display:flex; gap:7px; align-items:center;">
+          <input type="text" id="newProfileBidInput" style="flex:1; padding:8px 10px; font-size:12.5px;"
+                 placeholder="Brawlhalla ID oder Corehalla-Link (optional)"
+                 onkeydown="if(event.key==='Enter') submitNewProfileFromModal()" />
+          <button class="btn-green" style="padding:8px 13px; white-space:nowrap;" onclick="submitNewProfileFromModal()">+ Erstellen</button>
+        </div>
+        <div id="profileModalMsg" style="font-size:11.5px; font-weight:700; color:#4ade80; min-height:15px;"></div>
+      </div>
+
+      <div>
+        <div style="font-size:11.5px; font-weight:700; color:var(--text-muted); margin-bottom:6px;">Vorhandene Accounts (Klick zum Wechseln):</div>
+        <div id="profileModalList" style="display:flex; flex-direction:column; gap:6px; max-height:220px; overflow-y:auto;"></div>
+      </div>
+
+      <div style="padding-top:8px; border-top:1px solid rgba(148,163,184,0.16); display:flex; align-items:center; justify-content:space-between;">
+        <label class="chk-wrap" style="color:var(--text-main); margin:0;">
+          <input type="checkbox" id="autoSwitchChkNew" onchange="onAutoSwitchChangedNew()" />
+          <span>Auto-Accountwechsel bei neuem Replay</span>
+        </label>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- EINSTELLUNGEN-FENSTER (⚙ Zahnrad) – übersichtliches 2-Spalten-Kachel-Design -->
+<div id="settingsModal" class="modal-backdrop" onclick="if(event.target===this)closeModal('settingsModal')">
+  <div class="modal-card settings-modal-card">
+    <div class="settings-hdr">
+      <div class="settings-hdr-left">
+        <div class="settings-hdr-ico">⚙</div>
+        <div>
+          <div class="settings-hdr-title">
+            <span>Einstellungen &amp; Werkzeuge</span>
+            <span class="ver-badge" style="font-size:12px; padding:3px 9px;">v0.89</span>
+          </div>
+          <div class="settings-hdr-sub">Design, Daten &amp; Oberfläche übersichtlich verwalten</div>
+        </div>
+      </div>
+      <button class="settings-close-btn" onclick="closeModal('settingsModal')" title="Schließen">✕</button>
+    </div>
+
+    <div class="settings-sec-lbl">🌐 Sprache / Language</div>
+    <div class="lang-switch">
+      <button class="lang-btn" data-lang-btn="de" data-no-i18n onclick="setUiLanguage('de')">🇩🇪 Deutsch</button>
+      <button class="lang-btn" data-lang-btn="en" data-no-i18n onclick="setUiLanguage('en')">🇬🇧 English</button>
+    </div>
+
+    <div class="settings-sec-lbl">Darstellung &amp; Werkzeuge</div>
+    <div class="settings-grid">
+      <button class="settings-tile" onclick="closeModal('settingsModal'); openBgModal()">
+        <span class="st-ico">🎨</span>
+        <span class="st-body">
+          <span class="st-title">Hintergrund, Theme &amp; Konturen</span>
+          <span class="st-desc">Farben, eigene Design-Presets mit Bild-Vorschau &amp; Konturen</span>
+        </span>
+        <span class="st-arrow">›</span>
+      </button>
+
+      <button class="settings-tile" onclick="closeModal('settingsModal'); openImportExportModal()">
+        <span class="st-ico">💾</span>
+        <span class="st-body">
+          <span class="st-title">Import / Export &amp; Mappings</span>
+          <span class="st-desc">CSV, JSON-Backup, Skins, Stances &amp; Farben</span>
+        </span>
+        <span class="st-arrow">›</span>
+      </button>
+
+      <button class="settings-tile" onclick="closeModal('settingsModal'); testLatestReplay()">
+        <span class="st-ico">🔍</span>
+        <span class="st-body">
+          <span class="st-title">Letztes Replay testen</span>
+          <span class="st-desc">Sofort-Diagnose des neuesten Replays</span>
+        </span>
+        <span class="st-arrow">›</span>
+      </button>
+
+      <button class="settings-tile" onclick="closeModal('settingsModal'); openChangelogModal()">
+        <span class="st-ico">📖</span>
+        <span class="st-body">
+          <span class="st-title">Update-Log &amp; Patchnotes</span>
+          <span class="st-desc">Alle Versionen &amp; Neuerungen im Überblick</span>
+        </span>
+        <span class="st-arrow">›</span>
+      </button>
+    </div>
+
+    <div class="settings-sec-lbl spaced">Oberfläche</div>
+    <div class="settings-grid">
+      <button id="settingsSwitchLayoutBtn" class="settings-tile full-span" onclick="closeModal('settingsModal'); switchLayoutLive(CURRENT_LAYOUT === 'new' ? 'classic' : 'new')">
+        <span class="st-ico">🏛</span>
+        <span class="st-body">
+          <span class="st-title">Altes Layout (Klassisch) aktivieren</span>
+          <span class="st-desc">Für diese Sitzung umschalten – nächster Start wieder automatisch in der neuen Optik</span>
+        </span>
+        <span class="st-arrow">›</span>
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- VERLAUF-OPTIONEN-FENSTER (⋯ im Verlauf|Log Panel) -->
+<div id="rightToolsModal" class="modal-backdrop" onclick="if(event.target===this)closeModal('rightToolsModal')">
+  <div class="modal-card compact" style="max-width:380px;">
+    <div class="modal-hdr">
+      <div style="font-weight:800; font-size:15px;">⋯ Verlauf &amp; Match-Optionen</div>
+      <button onclick="closeModal('rightToolsModal')">✕</button>
+    </div>
+    <div class="menu-list">
+      <button class="menu-row-btn" onclick="closeModal('rightToolsModal'); openNotifModal()">
+        <span>🔔 Match manuell nachtragen / korrigieren</span>
+      </button>
+      <button class="menu-row-btn" onclick="closeModal('rightToolsModal'); importTxtPrompt()">
+        <span>📂 .TXT Match-Log laden</span>
+      </button>
+      <button class="menu-row-btn" onclick="closeModal('rightToolsModal'); openImportExportModal()">
+        <span>💾 Export (CSV / JSON)</span>
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- ELO- & BRAWLHALLA-ID-BEARBEITUNG (✏ Stift) -->
+<div id="eloQuickModal" class="modal-backdrop" onclick="if(event.target===this)closeModal('eloQuickModal')">
+  <div class="modal-card settings-modal-card med">
+    <div class="settings-hdr">
+      <div class="settings-hdr-left">
+        <div class="settings-hdr-ico">✏</div>
+        <div>
+          <div class="settings-hdr-title"><span>Ranked Elo &amp; Brawlhalla ID</span></div>
+          <div class="settings-hdr-sub">Live-Sync über deine Brawlhalla ID oder Elo manuell eintragen</div>
+        </div>
+      </div>
+      <button class="settings-close-btn" onclick="closeModal('eloQuickModal')" title="Schließen">✕</button>
+    </div>
+
+    <div style="display:flex; flex-direction:column; gap:14px;">
+      <div class="settings-pane">
+        <div style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
+          <span class="settings-pane-title">🏆 Brawlhalla ID (Automatischer Live-Sync)</span>
+          <span class="rec-badge">Empfohlen</span>
+        </div>
+        <div style="font-size:12.5px; color:var(--text-muted); line-height:1.45;">
+          Ruft deine echte Ranked-1v1-Elo, deinen Rang &amp; Saison-Peak automatisch ohne API-Key ab (findest du im Spiel im Inventar oder auf Corehalla).
+        </div>
+        <div style="display:flex; gap:8px; align-items:center;">
+          <input type="text" id="eloQuickBidInput" style="flex:1; padding:9px 12px; font-size:14px;" placeholder="z. B. 4697805"
+                 onkeydown="if(event.key==='Enter') saveQuickBrawlhallaId()" />
+          <button type="button" style="padding:9px 12px;" title="ID kopieren" onclick="copyIdText(document.getElementById('eloQuickBidInput').value, this, event)">📋</button>
+          <button class="btn-green" style="padding:9px 15px; font-size:13px;" onclick="saveQuickBrawlhallaId()">🔄 Speichern &amp; Sync</button>
+        </div>
+        <div id="eloQuickMsg" style="font-size:12px; font-weight:700; min-height:16px; color:var(--accent);"></div>
+      </div>
+
+      <div class="settings-pane">
+        <div class="settings-pane-title">✍ Manuelle Ranked-1v1-Elo setzen</div>
+        <div style="font-size:12.5px; color:var(--text-muted);">
+          Falls du deine Brawlhalla ID gerade nicht zur Hand hast, kannst du deine aktuelle Elo hier direkt eintragen:
+        </div>
+        <div style="display:flex; gap:8px; align-items:center;">
+          <input type="text" id="eloInputNew" style="flex:1; text-align:center; padding:9px 12px; font-size:14px;" placeholder="z. B. 1798"
+                 onkeydown="if(event.key==='Enter'){ setManualEloNew(); closeModal('eloQuickModal'); }" />
+          <button class="btn-amber" style="padding:9px 16px; font-size:13px;" onclick="setManualEloNew(); closeModal('eloQuickModal');">Elo setzen</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- RANKED-EINRICHTUNG POP-UP FÜR NEU ANGELEGTE ACCOUNTS -->
+<div id="rankedSetupModal" class="modal-backdrop" onclick="if(event.target===this)dismissRankedSetupPrompt(false)">
+  <div class="modal-card settings-modal-card med">
+    <div class="settings-hdr">
+      <div class="settings-hdr-left">
+        <div class="settings-hdr-ico">🏆</div>
+        <div>
+          <div class="settings-hdr-title">
+            <span>Ranked 1v1 einrichten</span>
+            <span class="rec-badge">Empfohlen</span>
+          </div>
+          <div class="settings-hdr-sub">Neuer Account erkannt – verbinde deine Brawlhalla ID für automatischen Elo-Verlauf</div>
+        </div>
+      </div>
+      <button class="settings-close-btn" onclick="dismissRankedSetupPrompt(false)" title="Später über den Stift eintragen">✕</button>
+    </div>
+
+    <div style="display:flex; flex-direction:column; gap:14px;">
+      <div class="settings-pane">
+        <div style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
+          <span class="settings-pane-title">Deine Brawlhalla ID eingeben</span>
+          <span class="rec-badge">Empfohlen</span>
+        </div>
+        <div style="font-size:13px; color:var(--text-muted); line-height:1.5;">
+          Mit deiner <b style="color:var(--text-main);">Brawlhalla ID</b> synchronisiert der Tracker automatisch deine Ranked-1v1-Elo, deinen Rang und deinen Elo-Graphen nach jedem Match – ganz ohne API-Key.<br/>
+          <span style="font-size:12px;">Du findest deine ID im Spiel oben rechts im <b>Inventar</b> oder auf <b>Corehalla</b>.</span>
+        </div>
+        <div style="display:flex; gap:8px; align-items:center; margin-top:2px;">
+          <input type="text" id="rankedSetupBidInput" style="flex:1; padding:10px 12px; font-size:14.5px;" placeholder="Brawlhalla ID (z. B. 4697805)"
+                 onkeydown="if(event.key==='Enter') submitRankedSetupId()" />
+          <button class="btn-green" style="padding:10px 16px; font-size:13px;" onclick="submitRankedSetupId()">🔄 Speichern &amp; Sync</button>
+        </div>
+        <div id="rankedSetupMsg" style="font-size:12px; font-weight:700; min-height:16px; color:var(--accent);"></div>
+      </div>
+
+      <div style="display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; padding:4px 2px 0;">
+        <div style="font-size:12px; color:var(--text-muted); line-height:1.4; flex:1; min-width:220px;">
+          Gerade nicht parat? Du kannst die ID oder deine Elo jederzeit später über den <b style="color:var(--text-main);">✏-Stift</b> oben am Ranked-Graphen nachtragen.
+        </div>
+        <button style="padding:9px 15px; font-size:12.5px;" onclick="dismissRankedSetupPrompt(false)">✏ Später im Stift ändern</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ERSTSTART-ACCOUNT-ERSTELLUNG (Pop-up beim allerersten Start ohne Account) -->
+<div id="firstRunSetupModal" class="modal-backdrop">
+  <div class="modal-card settings-modal-card med">
+    <div class="settings-hdr">
+      <div class="settings-hdr-left">
+        <div class="settings-hdr-ico">⚔️</div>
+        <div>
+          <div class="settings-hdr-title">
+            <span>Willkommen beim Live-Tracker</span>
+          </div>
+          <div class="settings-hdr-sub">Erstelle deinen ersten Account, damit deine Matches automatisch getrackt werden</div>
+        </div>
+      </div>
+      <div class="lang-switch compact">
+        <button class="lang-btn" data-lang-btn="de" data-no-i18n onclick="setUiLanguage('de')" title="Deutsch">🇩🇪</button>
+        <button class="lang-btn" data-lang-btn="en" data-no-i18n onclick="setUiLanguage('en')" title="English">🇬🇧</button>
+      </div>
+      <button class="settings-close-btn" onclick="dismissFirstRunSetup()" title="Später einrichten">✕</button>
+    </div>
+
+    <div style="display:flex; flex-direction:column; gap:14px;">
+      <div class="onboard-notice">
+        <span style="font-size:16px; line-height:1.2; flex-shrink:0;">💡</span>
+        <div>
+          <b>Wichtig:</b> Du musst hier deinen <b>echten Brawlhalla Ingame-Namen</b> eingeben (exakt so, wie er im Spiel und in deinen Replays steht). Nur damit erkennt der Tracker deine Matches automatisch und ordnet Siege &amp; Niederlagen richtig zu.
+        </div>
+      </div>
+
+      <div class="settings-pane">
+        <div style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
+          <span class="settings-pane-title">1. Echter Brawlhalla Ingame-Name</span>
+          <span class="req-badge">Pflichtfeld</span>
+        </div>
+        <input type="text" id="firstRunNameInput" maxlength="40" style="width:100%; padding:10px 12px; font-size:14.5px;"
+               placeholder="Dein echter Brawlhalla Ingame-Name..."
+               onkeydown="if(event.key==='Enter') submitFirstRunSetup()" />
+      </div>
+
+      <div class="settings-pane">
+        <div style="display:flex; align-items:center; justify-content:space-between; gap:8px;">
+          <span class="settings-pane-title">2. Brawlhalla ID (direkt mit eingeben)</span>
+          <span class="rec-badge">Optional · Empfohlen</span>
+        </div>
+        <div style="font-size:12.5px; color:var(--text-muted); line-height:1.48;">
+          Alternativ kannst du direkt deine <b style="color:var(--text-main);">Brawlhalla ID</b> (oder deinen <b style="color:var(--text-main);">Corehalla-Link</b>) mit eingeben – dann werden Ranked-1v1-Elo, Rang-Banner und Elo-Graph sofort automatisch synchronisiert. Du findest deine ID im Spiel oben rechts im <b>Inventar</b> oder auf <b>Corehalla</b>.
+        </div>
+        <input type="text" id="firstRunBidInput" style="width:100%; padding:10px 12px; font-size:14px;"
+               placeholder="z. B. 4697805 oder Corehalla-Link (optional)"
+               onkeydown="if(event.key==='Enter') submitFirstRunSetup()" />
+      </div>
+
+      <div id="firstRunSetupMsg" style="font-size:12.5px; font-weight:700; min-height:16px; color:var(--accent); padding:0 2px;"></div>
+
+      <div style="display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; padding-top:2px;">
+        <button type="button" style="padding:9px 14px; font-size:12.5px; color:var(--text-muted);" onclick="dismissFirstRunSetup()">Später einrichten</button>
+        <button type="button" id="firstRunSubmitBtn" class="btn-green" style="padding:10px 20px; font-size:13.5px;" onclick="submitFirstRunSetup()">✅ Account erstellen &amp; starten</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+/* __INLINE_APP_JS__ */
+</script>
+</body>
+</html>
