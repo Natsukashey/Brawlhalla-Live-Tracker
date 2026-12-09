@@ -11,7 +11,7 @@ A free Windows desktop app that tracks your Brawlhalla matches automatically. It
 ### Automatic match tracking
 - Detects every new match from your `BrawlhallaReplays` folder while you play.
 - Saves the result, mode (Ranked, Unranked, Custom), legend, opponent, map and match length.
-- **Import old matches:** on first start the tracker offers to import the replays that are already on your PC.
+- **Import old matches:** on first start the tracker offers to import the replays that are already on your PC – or do it any time under ⚙ Settings → Import old matches.
 - **Multiple profiles:** track several accounts separately, with optional automatic account switching.
 - **Unclear games / correction:** matches the tracker can't assign clearly are collected so you can fix them by hand.
 
@@ -44,6 +44,7 @@ A free Windows desktop app that tracks your Brawlhalla matches automatically. It
 - **Custom mappings:** your own assignments for skins, stances and colors.
 - **Test latest replay:** an instant check of your newest replay, for troubleshooting.
 - **Patch notes** inside the app.
+- **Update check:** on start the tracker checks GitHub for a newer release and shows a short notice with a download link (can be turned off in the settings).
 
 ---
 
@@ -58,6 +59,7 @@ A free Windows desktop app that tracks your Brawlhalla matches automatically. It
 **If Windows shows a warning on first start:**
 - *Blue SmartScreen window:* click **More info → Run anyway**. This appears for every unsigned indie app.
 - *Windows Firewall:* click **Allow** if you want to use the OBS overlay, otherwise **Cancel**.
+- *Tracker doesn't start (error about `Python.Runtime.dll`):* Windows blocked the files from the downloaded ZIP. Right-click the ZIP → **Properties** → tick **Unblock** → **OK**, then extract it again. From v0.92 on the tracker usually fixes this by itself.
 
 ### Option B – Run from source
 1. Install **Python 3.8 or newer** from [python.org](https://www.python.org/downloads/) and tick **"Add Python to PATH"** during setup.
@@ -71,7 +73,7 @@ To build your own EXE, run **`build_exe.bat`**. GitHub release builds are saved 
 ## First steps
 1. **Create a profile** with your in-game name. The tracker uses it to find you in the replays.
 2. **Check the replay folder.** The tracker finds `BrawlhallaReplays` in your user folder automatically. If yours is somewhere else, set it in the 📁 Replay folder window.
-3. **Optional: add your Brawlhalla ID / API key** to your profile for exact Elo, rank and weapon stats from the official API.
+3. **Recommended: add your Brawlhalla ID** to your profile. The tracker then recognizes you in replays even if your profile name is spelled differently or you changed your in-game name, and it loads exact Elo, rank and weapon stats from the official API.
 4. **Play.** New matches appear automatically a few seconds after each game.
 
 Make sure replay saving is turned on in Brawlhalla's settings – the tracker can only see matches the game saves as replays.
@@ -86,6 +88,8 @@ Make sure replay saving is turned on in Brawlhalla's settings – the tracker ca
 ---
 
 ## Updating
+From v0.90 on, the tracker tells you on start when a new version is available.
+
 1. Close the tracker.
 2. Extract the new ZIP and copy its contents into your old tracker folder (choose **Replace**).
 3. Your matches, settings and designs in `data/` and `cache/` are kept.
@@ -96,6 +100,7 @@ Make sure replay saving is turned on in Brawlhalla's settings – the tracker ca
 - Everything is stored **locally** on your PC in the `data/` and `cache/` folders.
 - The tracker only connects to the internet to load public player data (official Brawlhalla API, Corehalla).
 - The OBS overlay is served on your own PC only.
+- The update check only asks GitHub for the latest release number – no player data is sent. You can turn it off under ⚙ Settings → Updates.
 - **Don't share your `data/` folder** – it contains your profiles, matches and settings.
 
 ---

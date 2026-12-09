@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
 <meta charset="UTF-8" />
-<title>Brawlhalla Live-Tracker v0.89</title>
+<title>Brawlhalla Live-Tracker v0.93</title>
 <style>
 /* __INLINE_APP_CSS__ */
 </style>
@@ -132,7 +132,7 @@
   <div class="top-header">
     <div class="brand">
       <span>⚔️ Brawlhalla Live-Tracker</span>
-      <span class="ver-badge">v0.89</span>
+      <span class="ver-badge">v0.93</span>
       <button class="btn-book" onclick="openChangelogModal()" title="Update-Log / Patchnotes anzeigen">📖</button>
       <button class="btn-book" style="font-size:12px; padding:4px 9px; color:var(--accent);" onclick="openSettingsModal()" title="Einstellungen &amp; Werkzeuge öffnen (inkl. Layout-Wechsel)">⚙</button>
     </div>
@@ -753,6 +753,16 @@
   </div>
 </div>
 
+<div id="updateModal" class="modal-backdrop" onclick="if(event.target===this)closeModal('updateModal')">
+  <div class="modal-card" style="max-width: 520px;">
+    <div class="modal-hdr">
+      <div><span style="font-weight:800; font-size:16px;">🔄 Neue Version verfügbar</span></div>
+      <button onclick="closeModal('updateModal')">✕</button>
+    </div>
+    <div id="updateBody"></div>
+  </div>
+</div>
+
 <div id="changelogModal" class="modal-backdrop" onclick="if(event.target===this)closeModal('changelogModal')">
   <div class="modal-card settings-modal-card">
     <div class="settings-hdr">
@@ -761,7 +771,7 @@
         <div>
           <div class="settings-hdr-title">
             <span>Update-Log &amp; Patchnotes</span>
-            <span class="ver-badge" style="font-size:12px; padding:3px 9px;">v0.89</span>
+            <span class="ver-badge" style="font-size:12px; padding:3px 9px;">v0.93</span>
           </div>
           <div class="settings-hdr-sub">Alle Neuerungen und Verbesserungen im Überblick</div>
         </div>
@@ -880,7 +890,7 @@
         <div>
           <div class="settings-hdr-title">
             <span>Einstellungen &amp; Werkzeuge</span>
-            <span class="ver-badge" style="font-size:12px; padding:3px 9px;">v0.89</span>
+            <span class="ver-badge" style="font-size:12px; padding:3px 9px;">v0.93</span>
           </div>
           <div class="settings-hdr-sub">Design, Daten &amp; Oberfläche übersichtlich verwalten</div>
         </div>
@@ -890,8 +900,14 @@
 
     <div class="settings-sec-lbl">🌐 Sprache / Language</div>
     <div class="lang-switch">
-      <button class="lang-btn" data-lang-btn="de" data-no-i18n onclick="setUiLanguage('de')">🇩🇪 Deutsch</button>
-      <button class="lang-btn" data-lang-btn="en" data-no-i18n onclick="setUiLanguage('en')">🇬🇧 English</button>
+      <button class="lang-btn" data-lang-btn="de" data-no-i18n onclick="setUiLanguage('de')"><span class="lang-code">DE</span> Deutsch</button>
+      <button class="lang-btn" data-lang-btn="en" data-no-i18n onclick="setUiLanguage('en')"><span class="lang-code">ENG</span> English</button>
+    </div>
+
+    <div class="settings-sec-lbl">🔄 Updates</div>
+    <div class="upd-row">
+      <label class="chk-wrap"><input type="checkbox" id="updateCheckChk" onchange="setUpdateCheckEnabled(this.checked)" /> Beim Start nach Updates suchen</label>
+      <button onclick="checkForUpdateManual()">🔄 Jetzt prüfen</button>
     </div>
 
     <div class="settings-sec-lbl">Darstellung &amp; Werkzeuge</div>
@@ -910,6 +926,15 @@
         <span class="st-body">
           <span class="st-title">Import / Export &amp; Mappings</span>
           <span class="st-desc">CSV, JSON-Backup, Skins, Stances &amp; Farben</span>
+        </span>
+        <span class="st-arrow">›</span>
+      </button>
+
+      <button class="settings-tile" onclick="closeModal('settingsModal'); openHistoryImport(true)">
+        <span class="st-ico">📥</span>
+        <span class="st-body">
+          <span class="st-title">Alte Matches übernehmen</span>
+          <span class="st-desc">Ältere Replays aus dem Ordner nachträglich importieren</span>
         </span>
         <span class="st-arrow">›</span>
       </button>
@@ -1074,8 +1099,8 @@
         </div>
       </div>
       <div class="lang-switch compact">
-        <button class="lang-btn" data-lang-btn="de" data-no-i18n onclick="setUiLanguage('de')" title="Deutsch">🇩🇪</button>
-        <button class="lang-btn" data-lang-btn="en" data-no-i18n onclick="setUiLanguage('en')" title="English">🇬🇧</button>
+        <button class="lang-btn" data-lang-btn="de" data-no-i18n onclick="setUiLanguage('de')" title="Deutsch">DE</button>
+        <button class="lang-btn" data-lang-btn="en" data-no-i18n onclick="setUiLanguage('en')" title="English">ENG</button>
       </div>
       <button class="settings-close-btn" onclick="dismissFirstRunSetup()" title="Später einrichten">✕</button>
     </div>

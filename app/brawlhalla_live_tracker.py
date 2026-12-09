@@ -30,6 +30,36 @@ try:
 except ImportError:
     HAS_PIL = False
 
+def _unblock_bundled_files():
+    """v0.92: Windows markiert Dateien aus einer heruntergeladenen ZIP mit dem Datenstrom 'Zone.Identifier'
+    („aus dem Internet“). .NET lädt so markierte DLLs nicht -> pythonnet bricht mit
+    'Failed to resolve Python.Runtime.Loader.Initialize' ab und das Fenster startet nicht.
+    Entfernt die Markierung NUR bei den eigenen, mitgelieferten Programmdateien der EXE (wie 'Unblock-File').
+    Muss vor dem Laden von webview/pythonnet laufen."""
+    if not (sys.platform.startswith("win") and getattr(sys, "frozen", False)):
+        return 0
+    bases = []
+    for b in (getattr(sys, "_MEIPASS", ""), os.path.dirname(os.path.abspath(sys.executable))):
+        if b and os.path.isdir(b) and b not in bases:
+            bases.append(b)
+    removed = 0
+    for base in bases:
+        for root, _dirs, files in os.walk(base):
+            for fn in files:
+                if fn.lower().endswith((".dll", ".exe", ".pyd")):
+                    try:
+                        os.remove(os.path.join(root, fn) + ":Zone.Identifier")
+                        removed += 1
+                    except OSError:
+                        pass
+    return removed
+
+
+try:
+    _unblock_bundled_files()
+except Exception:
+    pass
+
 try:
     import webview
     HAS_WEBVIEW = True
@@ -334,7 +364,11 @@ def _load_main_html_template():
             .replace("/* __INLINE_APP_JS__ */", i18n_js + "\n" + js, 1)
     )
 
-APP_VERSION = "v0.89"
+APP_VERSION = "v0.93"
+# Update-Prüfung (v0.90): öffentliches GitHub-Repository mit den Releases
+GITHUB_REPO = "Natsukashey/Brawlhalla-Live-Tracker"
+GITHUB_RELEASES_URL = f"https://github.com/{GITHUB_REPO}/releases/latest"
+GITHUB_LATEST_API = f"https://api.github.com/repos/{GITHUB_REPO}/releases/latest"
 
 BRAWLHALLA_STEAM_ID = "291550"
 
@@ -422,7 +456,7 @@ _PLAYER_CACHE_MEM = {}
 _PLAYER_CACHE_LOADED = False
 _PLAYER_CACHE_REV = 0
 _PLAYER_CACHE_FRESH_TTL = 600   # 10 Minuten Frisch-Cache (sofortiges Laden, Live-Reload jederzeit möglich)
-_PLAYER_CACHE_MAX_ITEMS = 40    # Schlank begrenzt (LRU)
+_PLAYER_CACHE_MAX_ITEMS = 150   # v0.93: mehr gespeicherte Profile = öfter ein letzter Stand bei API-Störungen
 
 def _load_player_cache_once():
     global _PLAYER_CACHE_LOADED, _PLAYER_CACHE_MEM
@@ -456,12 +490,12 @@ def _get_cached_player(bid):
         is_fresh = age < _PLAYER_CACHE_FRESH_TTL
         return dict(entry), is_fresh
 
-def _save_cached_player(bid, profile_dict):
+def _save_cached_player(bid, profile_dict, fresh=True):
     global _PLAYER_CACHE_REV
     key = re.sub(r"\D+", "", str(bid or "").strip())
     if not key or not isinstance(profile_dict, dict):
         return
-    now_ts = time.time()
+    now_ts = time.time() if fresh else (time.time() - _PLAYER_CACHE_FRESH_TTL - 1)
     with _PLAYER_CACHE_LOCK:
         _load_player_cache_once()
         _PLAYER_CACHE_REV += 1
@@ -1063,7 +1097,7 @@ class _BrawlhallaV1Client:
                     if retry_on_404 and not is_last:
                         with self._meta_lock:
                             self.stats["retries"] += 1
-                        time.sleep(0.4 * (attempt + 1))
+                        time.sleep(min(3.0, 1.1 * (attempt + 1)))
                         continue
                     raise
 
@@ -1332,7 +1366,7 @@ _COREHALLA_LOCK = threading.Lock()
 _COREHALLA_COOLDOWN_UNTIL = 0.0
 _COREHALLA_LAST_ERR = ""
 _PLAYER_NOT_FOUND_CACHE = {}    # bid -> (ts, err_msg, diag_text)
-_PLAYER_NOT_FOUND_TTL = 180.0   # 3 Minuten Kurzzeit-Negativ-Cache gegen 404-Spam
+_PLAYER_NOT_FOUND_TTL = 20.0    # v0.93: nur noch 20 s – die API meldet 404 oft nur kurzzeitig (Spieler wird serverseitig erst geladen)
 
 
 def _safe_int(val, default=0):
@@ -2326,8 +2360,8 @@ def fetch_brawlhalla_v1_player_full_detailed(brawlhalla_id, force_refresh=False)
         res_gen = _http_get_json_v1(
             url_gen,
             timeout=9,
-            retries=2,
-            retry_on_404=False,
+            retries=3,
+            retry_on_404=True,      # v0.93: 404 ist bei dieser API oft nur vorübergehend
             force_refresh=force_refresh
         )
         if isinstance(res_gen, dict):
@@ -2366,6 +2400,16 @@ def fetch_brawlhalla_v1_player_full_detailed(brawlhalla_id, force_refresh=False)
         )
         if rnk_kind == "unranked" and ranked_data and int(ranked_data.get("http_status") or 0) == 404:
             ranked_data = None
+
+    # v0.93: Ranked ok, allgemeine Stats aber gestört (z. B. 502 von Cloudflare) -> nach kurzer Pause einmal nachladen
+    if not general_data and ranked_data and gen_status not in (429,):
+        time.sleep(1.5)
+        try:
+            res_gen2 = _http_get_json_v1(url_gen, timeout=9, retries=2, retry_on_404=True, force_refresh=True)
+            if isinstance(res_gen2, dict):
+                general_data, gen_status, gen_err = res_gen2, 200, None
+        except Exception:
+            pass
 
     # Schritt 3: Wenn v1 keine Daten liefert -> bei 404 automatisch Corehalla-Fallback prüfen!
     if not general_data and not ranked_data:
@@ -2569,11 +2613,14 @@ def fetch_brawlhalla_v1_player_full_detailed(brawlhalla_id, force_refresh=False)
         "cached_at": time.time(),
         "source": "API v1",
         "transport": _BH_API_CLIENT.last_transport or "",
-        "notice": partial_notice
+        "notice": partial_notice,
+        "partial": not bool(general_data)
     }
 
-    if general_data or not cached_entry:
+    if general_data:
         _save_cached_player(bid, result_profile)
+    elif not cached_entry:
+        _save_cached_player(bid, result_profile, fresh=False)   # nur als Notfall-Stand, beim nächsten Öffnen neu laden
     try:
         bid_i = int(bid)
         if bid_i >= 1000:
@@ -3759,6 +3806,24 @@ def _decode_deaths_packet(plain: bytes, valid_eids=None):
 
     return [], False
 
+# Brawlhalla-ID -> Profilname (v0.91). Das Replay speichert neben dem Namen auch die Account-ID jedes Spielers.
+# So wird man auch erkannt, wenn der Profilname nicht exakt dem Ingame-Namen entspricht oder der Name geändert wurde.
+PROFILE_ID_MAP = {}
+
+
+def set_profile_id_map(profiles):
+    m = {}
+    for pname, pdata in (profiles or {}).items():
+        bid = re.sub(r"\D+", "", str((pdata or {}).get("brawlhalla_id") or "") if isinstance(pdata, dict) else "")
+        if bid:
+            try:
+                m[int(bid)] = pname
+            except ValueError:
+                pass
+    PROFILE_ID_MAP.clear()
+    PROFILE_ID_MAP.update(m)
+
+
 def parse_brawlhalla_replay_pure_python(replay_path, known_profiles, fallback_profile=""):
     """
     Vollautomatischer Brawlhalla Patch-11.01 Replay-Decoder (reines Python: zlib + 64-Byte XOR + Bitstream).
@@ -3849,12 +3914,27 @@ def parse_brawlhalla_replay_pure_python(replay_path, known_profiles, fallback_pr
     my_entity_id = None
     opponent_name = "Gegner"
     prof_map = {p.strip().lower(): p for p in known_profiles if p.strip()}
+    known_set = set(known_profiles)
+    id_map = {aid: pn for aid, pn in PROFILE_ID_MAP.items() if pn in known_set}
 
-    for eid, pname in players.items():
-        if pname.lower() in prof_map:
-            matched_profile = prof_map[pname.lower()]
-            my_entity_id = eid
-            break
+    # 1) Über die Brawlhalla-ID (eindeutig, unabhängig von Schreibweise/Namensänderung)
+    if id_map:
+        for eid in players.keys():
+            try:
+                aid = int((player_meta.get(eid) or {}).get("acc_id") or 0)
+            except (TypeError, ValueError):
+                aid = 0
+            if aid and aid in id_map:
+                matched_profile = id_map[aid]
+                my_entity_id = eid
+                break
+    # 2) Über den Namen (Groß-/Kleinschreibung egal)
+    if my_entity_id is None:
+        for eid, pname in players.items():
+            if pname.strip().lower() in prof_map:
+                matched_profile = prof_map[pname.strip().lower()]
+                my_entity_id = eid
+                break
 
     other_entity_id = None
     if matched_profile and my_entity_id is not None:
@@ -4390,6 +4470,18 @@ class TrackerBackendApi:
     def set_ui_language(self, lang):
         return self._app.set_ui_language(lang)
 
+    def check_for_update(self, force=False):
+        return self._app.check_for_update(bool(force))
+
+    def set_update_check_enabled(self, enabled):
+        return self._app.set_update_check_enabled(bool(enabled))
+
+    def skip_update_version(self, version):
+        return self._app.skip_update_version(version)
+
+    def open_update_page(self, url=""):
+        return self._app.open_update_page(url)
+
 
 
 class BrawlhallaWebviewApp:
@@ -4398,6 +4490,7 @@ class BrawlhallaWebviewApp:
         self.config = self.load_config()
         self.state = self.load_state()
         self.migrate_to_multi_profile()
+        set_profile_id_map(self.state.get("profiles"))
         self.migrate_custom_matches_from_replays()
         self._detect_first_run_history()
 
@@ -4749,6 +4842,7 @@ class BrawlhallaWebviewApp:
 
     def save_state(self):
         with self.state_lock:
+            set_profile_id_map(self.state.get("profiles"))
             _atomic_write_json(STATE_FILE, self.state)
             self._state_rev = getattr(self, "_state_rev", 0) + 1
             self._obs_payload_cache = None
@@ -4951,6 +5045,7 @@ class BrawlhallaWebviewApp:
             "contour_thickness": max(1.0, min(5.0, float(self.config.get("contour_thickness", 2.0)))),
             "ui_layout": self.active_ui_layout,
             "ui_language": "de" if self.config.get("ui_language") == "de" else "en",
+            "update_check_enabled": bool(self.config.get("update_check_enabled", True)),
             "obs_running": bool(self.obs_server and self.obs_server.running),
             "status_text": self.status_text,
             "status_color": self.status_color,
@@ -5616,6 +5711,73 @@ class BrawlhallaWebviewApp:
         self.active_ui_layout = "classic" if str(layout_mode or "").strip().lower() == "classic" else "new"
         return self.build_ui_state_payload()
 
+    # ================= UPDATE-PRÜFUNG ÜBER GITHUB (v0.90) =================
+    @staticmethod
+    def _version_tuple(v):
+        nums = re.findall(r"\d+", str(v or ""))
+        return tuple(int(n) for n in nums[:4]) if nums else (0,)
+
+    def check_for_update(self, force=False):
+        """Fragt das neueste GitHub-Release ab und vergleicht es mit APP_VERSION.
+        Sendet keine Nutzerdaten – nur eine normale Anfrage an die GitHub-API. Fehler blockieren nie den Start."""
+        enabled = bool(self.config.get("update_check_enabled", True))
+        res = {"ok": False, "current": APP_VERSION, "latest": "", "newer": False, "skipped": False,
+               "url": GITHUB_RELEASES_URL, "name": "", "notes": "", "enabled": enabled, "reason": ""}
+        if not force and not enabled:
+            res["reason"] = "disabled"
+            return res
+        cached = getattr(self, "_update_info", None)
+        if cached and not force:
+            out = dict(cached); out["enabled"] = enabled
+            out["skipped"] = bool(out.get("latest")) and out["latest"] == str(self.config.get("update_skip_version") or "")
+            return out
+        try:
+            req = urllib.request.Request(GITHUB_LATEST_API, headers={
+                "User-Agent": f"BrawlhallaLiveTracker/{APP_VERSION}",
+                "Accept": "application/vnd.github+json"})
+            with urllib.request.urlopen(req, timeout=6) as resp:
+                data = json.loads(resp.read().decode("utf-8", "replace"))
+            tag = str(data.get("tag_name") or "").strip()
+            if not tag:
+                res["reason"] = "no_release"
+                return res
+            url = str(data.get("html_url") or "")
+            notes = str(data.get("body") or "").replace("\r\n", "\n").strip()
+            if len(notes) > 900:
+                notes = notes[:900].rsplit("\n", 1)[0] + "\n…"
+            res.update({
+                "ok": True, "latest": tag,
+                "newer": self._version_tuple(tag) > self._version_tuple(APP_VERSION),
+                "url": url if url.startswith("https://github.com/") else GITHUB_RELEASES_URL,
+                "name": str(data.get("name") or tag)[:120], "notes": notes})
+            res["skipped"] = tag == str(self.config.get("update_skip_version") or "")
+            self._update_info = dict(res)
+        except urllib.error.HTTPError as ex:
+            res["reason"] = "no_release" if ex.code == 404 else f"http_{ex.code}"
+        except Exception:
+            res["reason"] = "offline"
+        return res
+
+    def set_update_check_enabled(self, enabled):
+        self.config["update_check_enabled"] = bool(enabled)
+        self.save_config()
+        return self.build_ui_state_payload()
+
+    def skip_update_version(self, version):
+        self.config["update_skip_version"] = str(version or "").strip()[:40]
+        self.save_config()
+        return {"ok": True}
+
+    def open_update_page(self, url=""):
+        url = str(url or "")
+        if not url.startswith(f"https://github.com/{GITHUB_REPO}/"):
+            url = GITHUB_RELEASES_URL
+        try:
+            webbrowser.open(url)
+            return {"ok": True}
+        except Exception as ex:
+            return {"ok": False, "message": str(ex)}
+
     def set_ui_language(self, lang):
         """Oberflächen-Sprache: 'en' (Standard) oder 'de' – gilt für Tracker und OBS-Overlay."""
         self.config["ui_language"] = "de" if str(lang or "").strip().lower() == "de" else "en"
@@ -6134,7 +6296,7 @@ class BrawlhallaWebviewApp:
         if not prof_names:
             return {"files": [], "newest_patch": newest, "rdir": rdir, "ignored": 0, "unidentified": 0,
                     "needs_profile": True, "candidates": len(cands)}
-        cache_key = (prof_names, os.path.normcase(os.path.abspath(rdir)))
+        cache_key = (prof_names, tuple(sorted(PROFILE_ID_MAP.items())), os.path.normcase(os.path.abspath(rdir)))
         cache = getattr(self, "_hist_cls_cache", None)
         if not isinstance(cache, dict) or cache.get("__key__") != cache_key:
             cache = {"__key__": cache_key}
@@ -6603,6 +6765,8 @@ class BrawlhallaWebviewApp:
                 "h2h": h2h_fallback
             }
         prof_out = dict(profile)
+        if local_meta and local_meta.get("name") and str(prof_out.get("name") or "").startswith("Spieler #"):
+            prof_out["name"] = local_meta["name"]
         rk_out = dict(prof_out.get("ranked") or {})
         rk_rating = int(rk_out.get("rating") or 0)
         rk_raw_tier = str(rk_out.get("tier") or "").strip()
@@ -8462,7 +8626,15 @@ if __name__ == "__main__":
                 import ctypes
                 hint = ""
                 tb_low = tb.lower()
-                if any(k in tb_low for k in ("webview", "edgechromium", "clr", "pythonnet", "winforms")):
+                if "python.runtime" in tb_low or "failed to resolve" in tb_low:
+                    hint = (
+                        "Windows has blocked the files from the downloaded ZIP.\n"
+                        "Fix: right-click the ZIP -> Properties -> tick 'Unblock' -> OK, then extract it again.\n"
+                        "If that doesn't help, install the .NET Framework 4.8 from Microsoft.\n\n"
+                        "Windows hat die Dateien aus der heruntergeladenen ZIP blockiert.\n"
+                        "Loesung: Rechtsklick auf die ZIP -> Eigenschaften -> Haken bei 'Zulassen' -> OK, dann neu entpacken.\n\n"
+                    )
+                elif any(k in tb_low for k in ("webview", "edgechromium", "clr", "pythonnet", "winforms")):
                     hint = (
                         "Hinweis: Fuer die Windows-App wird die kostenlose 'Microsoft Edge WebView2 Runtime' benoetigt\n"
                         "(Download: https://developer.microsoft.com/microsoft-edge/webview2/).\n\n"

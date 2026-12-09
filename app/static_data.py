@@ -85,8 +85,47 @@ BUILTIN_THEME_PRESETS = (
 
 CHANGELOG_ENTRIES = [
     {
-        "version": "v0.89",
+        "version": "v0.93",
         "tag": "Aktuell",
+        "changes": [
+            'Spielersuche deutlich zuverlässiger: Die Brawlhalla-API meldet Spieler oft nur kurzzeitig als „nicht gefunden“ (404) oder antwortet mit Serverfehlern (502). Der Tracker versucht es jetzt selbst mehrmals mit wachsender Pause, statt sofort aufzugeben.',
+            'Automatischer Neuversuch mit Countdown: Klappt es trotzdem nicht, versucht die Suche es sichtbar noch bis zu 3-mal (nach 3, 6 und 12 Sekunden). Du musst nicht mehr zwischen den Seiten hin- und herwechseln. Eine neue Suche bricht die Wiederholung sofort ab.',
+            'Kein „gemerkter“ Fehler mehr: Ein „nicht gefunden“ wurde bisher 3 Minuten lang gespeichert, sodass auch erneutes Anklicken scheiterte. Jetzt nur noch 20 Sekunden – und ein Neuversuch prüft immer live.',
+            'Unvollständige Profile werden ergänzt: Fehlen die allgemeinen Stats (nur Ranked geladen), lädt der Tracker sie automatisch nach. Der Spielername wird notfalls aus deinen Matches übernommen statt „Player #…“ anzuzeigen.',
+            'Mehr gespeicherte Profile: Bis zu 150 zuletzt angesehene Spieler bleiben gespeichert. Bei einer API-Störung wird so öfter der letzte bekannte Stand angezeigt.',
+            'Übersetzung: Fehler- und Statusmeldungen der Spielersuche erscheinen jetzt auch auf Englisch.'
+        ]
+    },
+    {
+        "version": "v0.92",
+        "tag": "",
+        "changes": [
+            'Startfehler behoben: Bei manchen Nutzern startete die heruntergeladene EXE nicht (Fehlermeldung mit „Python.Runtime.dll“). Ursache: Windows blockiert Programmdateien aus heruntergeladenen ZIPs. Der Tracker hebt diese Sperre für seine eigenen Dateien jetzt beim Start selbst auf.',
+            'Hilfreichere Fehlermeldung: Falls der Start trotzdem scheitert, erklärt die Meldung jetzt genau, was zu tun ist: Rechtsklick auf die ZIP → Eigenschaften → „Zulassen“ → neu entpacken.'
+        ]
+    },
+    {
+        "version": "v0.91",
+        "tag": "",
+        "changes": [
+            'Erkennung über die Brawlhalla-ID: Wenn im Profil deine Brawlhalla-ID eingetragen ist, erkennt dich der Tracker in den Replays jetzt auch dann, wenn der Profilname nicht genau deinem Ingame-Namen entspricht (z. B. ein Buchstabe zu wenig) oder du deinen Namen geändert hast. Das gilt für neue Matches und für den Import alter Matches.',
+            'Alte Matches in den Einstellungen: Unter ⚙ Einstellungen gibt es jetzt die Kachel „📥 Alte Matches übernehmen“ – damit kannst du alte Replays jederzeit von Hand importieren.',
+            'Sprachauswahl: Die Sprach-Knöpfe zeigen jetzt „DE“ und „ENG“ statt Flaggen (Windows zeigt Flaggen-Emojis nur als Buchstaben an).',
+            'Klarerer Hinweis: Findet der Import dich nicht, erklärt der Hinweis jetzt, dass du den Namen prüfen oder die Brawlhalla-ID eintragen kannst.'
+        ]
+    },
+    {
+        "version": "v0.90",
+        "tag": "",
+        "changes": [
+            'Update-Hinweis: Beim Start prüft der Tracker, ob es auf GitHub eine neuere Version gibt. Wenn ja, erscheint ein Fenster mit den Neuerungen und einem Button zur Download-Seite. Mit „Später“ fragt er beim nächsten Start wieder, mit „Diese Version überspringen“ erst bei der übernächsten Version.',
+            'Abschaltbar: Unter ⚙ Einstellungen → „🔄 Updates“ kannst du die Prüfung beim Start ausschalten oder mit „Jetzt prüfen“ selbst nachsehen.',
+            'Datenschutz: Dabei wird nur die neueste Versionsnummer bei GitHub abgefragt – es werden keine Spielerdaten verschickt. Ohne Internet startet der Tracker ganz normal.'
+        ]
+    },
+    {
+        "version": "v0.89",
+        "tag": "",
         "changes": [
             'Startet auf Englisch: Der Tracker startet jetzt standardmäßig auf Englisch. Deutsch kannst du jederzeit unter ⚙ Einstellungen → „🌐 Sprache / Language“ einstellen – die Wahl bleibt gespeichert.',
             'Handy-App entfernt: Die Handy-App ist nicht mehr Teil des Trackers. Der Code liegt archiviert im Ordner `archive/mobile_companion`. Der Tracker öffnet dadurch einen Netzwerk-Port weniger.',

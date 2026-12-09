@@ -2,7 +2,7 @@
 chcp 65001 >nul
 setlocal
 cd /d "%~dp0"
-title Brawlhalla Live-Tracker v0.89 - EXE Builder
+title Brawlhalla Live-Tracker v0.93 - EXE Builder
 
 set "ROOT_DIR=%~dp0"
 if "%ROOT_DIR:~-1%"=="\" set "ROOT_DIR=%ROOT_DIR:~0,-1%"

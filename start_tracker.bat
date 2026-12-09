@@ -1,7 +1,7 @@
 @echo off
 setlocal
 cd /d "%~dp0"
-title Brawlhalla Live-Tracker v0.89
+title Brawlhalla Live-Tracker v0.93
 
 set "PY_CMD="
 set "PYW_CMD="

@@ -52,7 +52,7 @@ def detect_app_version():
             return m.group(1).strip()
     except Exception:
         pass
-    return "v0.89"
+    return "v0.93"
 
 
 def set_console_title(text):
@@ -299,7 +299,10 @@ def write_readme_en(stage_dir, app_ver, mode_onefile):
         f'- Blue window ("Windows protected your PC"):\n'
         f'  -> Click "More info" -> "Run anyway".\n'
         f"- Firewall asks for access:\n"
-        f'  -> "Allow" for the OBS overlay (otherwise just "Cancel").\n\n'
+        f'  -> "Allow" for the OBS overlay (otherwise just "Cancel").\n'
+        f"- Tracker doesn't start (error about Python.Runtime.dll):\n"
+        f'  -> Right-click the ZIP -> "Properties" -> tick "Unblock" -> OK,\n'
+        f"     then extract it again.\n\n"
         f"UPDATING TO A NEW VERSION:\n"
         f'- Extract the new ZIP and copy it into your old folder ("Replace").\n'
         f'- Your matches & designs in the "data" folder are kept!\n\n'
@@ -331,7 +334,10 @@ def write_liesmich(stage_dir, app_ver, mode_onefile):
         f'- Blaues Fenster ("Der PC wurde geschuetzt"):\n'
         f'  -> Auf "Weitere Informationen" klicken -> "Trotzdem ausfuehren".\n'
         f"- Firewall fragt nach Zugriff:\n"
-        f'  -> Fuer das OBS-Overlay "Zulassen" (sonst einfach "Abbrechen").\n\n'
+        f'  -> Fuer das OBS-Overlay "Zulassen" (sonst einfach "Abbrechen").\n'
+        f"- Tracker startet nicht (Fehler mit Python.Runtime.dll):\n"
+        f'  -> Rechtsklick auf die ZIP -> "Eigenschaften" -> Haken bei "Zulassen" -> OK,\n'
+        f"     dann neu entpacken.\n\n"
         f"UPDATE AUF EINE NEUE VERSION:\n"
         f'- Neue ZIP entpacken und in deinen alten Ordner kopieren ("Ersetzen").\n'
         f'- Deine Matches & Designs im Ordner "data" bleiben komplett erhalten!\n\n'
@@ -385,7 +391,8 @@ def write_github_release_assets(release_dir, zip_path, app_ver):
         f"3. Double-click **`BrawlhallaLiveTracker.exe`** (keep the `_internal` folder next to it) and enter your Brawlhalla in-game name.\n\n"
         f"### If Windows warns you on first start\n"
         f"- **Blue SmartScreen window:** click *\"More info\"* → *\"Run anyway\"* (this appears for every unsigned indie app).\n"
-        f"- **Windows Firewall:** click *\"Allow\"* if you want to use the OBS overlay, otherwise just *\"Cancel\"*.\n\n"
+        f"- **Windows Firewall:** click *\"Allow\"* if you want to use the OBS overlay, otherwise just *\"Cancel\"*.\n"
+        f"- **Tracker doesn't start (error about `Python.Runtime.dll`):** right-click the ZIP → *Properties* → tick *\"Unblock\"* → *OK*, then extract it again.\n\n"
         f"### Updating from an older version\n"
         f"Extract the new ZIP and copy its contents into your old tracker folder (*Replace*). Your matches & designs in the `data/` folder are kept.\n\n"
         f"### Language\n"

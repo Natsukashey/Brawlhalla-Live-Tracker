@@ -1,8 +1,8 @@
 # Brawlhalla Live-Tracker – Update-Protokoll (`CHANGELOG.md`)
 
-- **Aktuelle Version:** `v0.89`
+- **Aktuelle Version:** `v0.93`
 - **Stand:** 03.12.2026
-- **Paket:** `Brawlhalla_LiveTracker_v0.89.zip`
+- **Paket:** `Brawlhalla_LiveTracker_v0.93.zip`
 
 > Dieses Protokoll wird bei jedem neuen Update automatisch mit der ZIP-Datei aktualisiert und enthält sowohl die technischen Details der aktuellen Optimierungen als auch die vollständige Versionshistorie.
 
@@ -10,7 +10,61 @@
 
 ## Detailliertes Update-Protokoll (ab v0.81)
 
-### v0.89 – Englisch als Standard, Handy-App archiviert *(Aktuell)*
+### v0.93 – Zuverlässigere Spielersuche *(Aktuell)*
+
+**Gemeldetes Problem:** Spieler werden regelmäßig nicht gefunden (`v1 mode=all: HTTP 404 (Player not found)`, Corehalla-Fallback 403) oder nur teilweise geladen (allgemeine Stats `HTTP 502` von Cloudflare → „Player #ID“ ohne Name). Nach Seitenwechsel und erneutem Anklicken klappte es oft – der 404 ist also meist vorübergehend.
+
+**Ursachen im Code:**
+1. `mode=all` wurde bei 404 **nie** wiederholt (`retry_on_404=False`), der erste 404 führte direkt zum Fehler.
+2. Dieser Fehler wurde 180 s im `_PLAYER_NOT_FOUND_CACHE` gehalten → erneutes Anklicken (ohne `force_refresh`) scheiterte sofort wieder.
+3. Teilantworten (nur Ranked) wurden als frischer 10-Minuten-Cache gespeichert → unvollständiges Profil blieb hängen.
+
+**Technik:**
+1. `mode=all`: `retries=3`, `retry_on_404=True`; Client-Wartezeit bei 404 jetzt 1,1 s / 2,2 s (max. 3 s) statt 0,4 s / 0,8 s.
+2. `_PLAYER_NOT_FOUND_TTL` 180 s → 20 s.
+3. Teilantwort (Ranked ok, `mode=all` gestört, kein 429): nach 1,5 s ein weiterer `mode=all`-Versuch. Bleibt es unvollständig → `partial: True`, Cache-Eintrag mit `fresh=False` (`_save_cached_player(..., fresh=False)`) – nur Notfall-Stand.
+4. `load_player_profile_by_id()`: Name aus lokalen Matches, falls die API nur „Spieler #ID“ liefert.
+5. `_PLAYER_CACHE_MAX_ITEMS` 40 → 150 (mehr „letzter Stand“-Fallbacks).
+6. **Oberfläche:** `_psIsRetryable()` (404/408/429/5xx/Verbindung) + `_psScheduleAutoRetry()`: bis zu 3 automatische Live-Neuversuche nach 3/6/12 s mit Countdown; Abbruch über `PS_REQ_SEQ` bei neuer Suche. `_psMaybeCompletePartial()` lädt Teilprofile nach 5 s still nach.
+7. **Übersetzung:** 20 neue Einträge (Such-Status, API-Fehler, Hinweise); `i18n.js` trennt Emoji-Präfixe jetzt auch ohne das Satzzeichen am Ende ab (z. B. „🟡 Hinweis: … .“).
+
+**Prüfergebnisse (v0.93):** Simulation: 404→ok und 404,404→ok werden geladen (vorher Fehler + 3 min gesperrt); 502 dauerhaft → Teilprofil, nicht als frisch gespeichert; 502 einmal → per Nachladen vollständig; 404 dauerhaft → Fehler nach 3 Versuchen. Oberfläche: Countdown sichtbar, Profil nach 2 Fehlversuchen automatisch geladen, Abbruch bei neuer Suche. Englisch ohne deutsche Reste, DE↔EN-Umschaltung: **Bestanden**. Der echte API-Abruf ließ sich aus der Testumgebung nicht prüfen.
+
+### v0.92 – Startfehler „Python.Runtime.dll“ behoben
+
+**Gemeldeter Fehler:** EXE startet nicht – `RuntimeError: Failed to resolve Python.Runtime.Loader.Initialize from …\_internal\pythonnet\runtime\Python.Runtime.dll` (pythonnet/clr_loader netfx). Ursache: Beim Entpacken einer heruntergeladenen ZIP überträgt Windows die „Mark of the Web“ (`Zone.Identifier`-Datenstrom) auf alle Dateien; .NET Framework lädt so markierte Assemblies nicht. Die bisherige Meldung verwies fälschlich auf WebView2.
+
+**Technik:**
+1. **`_unblock_bundled_files()`** läuft vor `import webview`, nur unter Windows und nur in der gebauten EXE (`sys.frozen`): entfernt den Datenstrom `:Zone.Identifier` bei allen `.dll/.exe/.pyd` in `sys._MEIPASS` bzw. dem EXE-Ordner (entspricht `Unblock-File`). Fehler werden ignoriert.
+2. **Fehlerdialog:** Erkennt `Python.Runtime`/`failed to resolve` und zeigt eine zweisprachige Anleitung (ZIP → Eigenschaften → Zulassen; Hinweis auf .NET Framework 4.8) statt des WebView2-Hinweises.
+3. **Build-Texte & README:** Fehlerbehebung im GitHub-Release-Text, in `README.txt`/`LIESMICH.txt` des Release-ZIPs und in der README.
+
+**Prüfergebnisse (v0.92):** Simulation mit markierten Dateien: Markierung bei DLL/PYD entfernt, andere Dateien unberührt; Syntax-Prüfung: **Bestanden**. Der echte Windows-Fall muss mit einer frisch heruntergeladenen EXE bestätigt werden.
+
+### v0.91 – Erkennung über die Brawlhalla-ID
+
+**Ursache des gemeldeten Fehlers:** Das Profil in der EXE hieß „Natsukashey“, der Ingame-Name in den Replays ist „Natsukasheyy“. Der Parser verglich nur Namen (exakt, ohne Groß-/Kleinschreibung) → alle 1v1-Replays galten als „ohne dich“, obwohl die Brawlhalla-ID im Profil stand.
+
+**Technik:**
+1. **`PROFILE_ID_MAP` + `set_profile_id_map()`:** Brawlhalla-ID → Profilname, aktualisiert beim Start und bei jedem `save_state()`. `parse_brawlhalla_replay_pure_python()` sucht zuerst über die Account-ID im Replay-Header (`acc_id`, identisch mit der Brawlhalla-ID – geprüft an 20 echten Replays) und erst danach über den Namen (jetzt zusätzlich mit `strip()`). Gilt für Live-Erkennung, Neu-Einlesen und Import.
+2. **Import-Cache:** Schlüssel enthält jetzt auch die ID-Zuordnung.
+3. **Einstellungen:** Kachel „📥 Alte Matches übernehmen“ (`openHistoryImport(true)`).
+4. **Sprachknöpfe:** Text-Kürzel `DE` / `ENG` (`.lang-code`) statt Flaggen-Emojis.
+5. **Hinweistext** im Import-Fenster als durchgehender Satz (sauber übersetzbar), README angepasst.
+
+**Prüfergebnisse (v0.91):** Profil „Natsukashey“ ohne ID: 0 erkannt; mit ID: 17 erkannt, Import 17/17; Name in Kleinschreibung: 17 erkannt; Englisch ohne deutsche Reste: **Bestanden**
+
+### v0.90 – Update-Prüfung über GitHub
+
+**Technik:**
+1. **Backend:** Konstanten `GITHUB_REPO`, `GITHUB_RELEASES_URL`, `GITHUB_LATEST_API`. `check_for_update(force)` fragt `GET /repos/{repo}/releases/latest` (Timeout 6 s, eigener User-Agent) ab, vergleicht `tag_name` numerisch mit `APP_VERSION` (`_version_tuple`) und liefert `ok/newer/skipped/latest/url/notes`. Ergebnis wird pro Sitzung gecacht; 404 (kein Release / privates Repo) → `no_release`, Netzfehler → `offline` – nie blockierend. `open_update_page()` öffnet nur Links unter `https://github.com/{GITHUB_REPO}/`. Config: `update_check_enabled` (Standard an), `update_skip_version`. Feld `update_check_enabled` im UI-State.
+2. **Oberfläche:** `maybeCheckForUpdate()` läuft einmal 3 s nach dem ersten `renderState()` und wartet, solange Einrichtung, Import oder andere Fenster offen sind. Neues `updateModal` mit Versionsvergleich, Release-Notes (unübersetzt, HTML-escaped) und den Buttons „Diese Version überspringen“, „Später“, „Zur Download-Seite“. Einstellungen: Abschnitt „🔄 Updates“ mit Schalter und „Jetzt prüfen“ (Toast-Rückmeldung).
+3. **Übersetzung:** 14 neue Einträge im Wörterbuch.
+4. **README:** Update-Prüfung unter Features, Updating und Privacy ergänzt.
+
+**Prüfergebnisse (v0.90):** Neuere Version, gleiche, ältere, v1.0, offline, 404/privat, übersprungen, deaktiviert; Fenster öffnet automatisch nur bei aktivierter Prüfung; Englisch ohne deutsche Reste, keine JS-Fehler: **Bestanden**
+
+### v0.89 – Englisch als Standard, Handy-App archiviert
 
 **Technik:**
 1. **Standardsprache Englisch:** `ui_language` gilt als `en`, solange nicht ausdrücklich `de` gespeichert ist (Backend-Payloads, `set_ui_language()`, `applyUiLanguage()`); `i18n.js` startet mit `LANG = "en"`, damit beim Laden kein deutscher Zwischenstand aufblitzt.

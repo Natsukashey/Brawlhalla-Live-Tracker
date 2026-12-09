@@ -1805,11 +1805,21 @@
   }
   .rank-tooltip.visible { display: block; }
 
+  /* ---- Update-Prüfung (v0.90) ---- */
+  .upd-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 2px 0 14px; }
+  .upd-row button { padding: 7px 12px; border-radius: 10px; font-weight: 700; }
+  .upd-ver { display: flex; gap: 10px; align-items: center; justify-content: center; margin: 6px 0 12px; font-size: 15px; font-weight: 800; }
+  .upd-ver .old { opacity: .6; } .upd-ver .new { color: #4ade80; }
+  .upd-notes { max-height: 220px; overflow: auto; white-space: pre-wrap; font: 12px/1.45 inherit; background: rgba(0,0,0,.25); border-radius: 10px; padding: 10px 12px; margin: 0 0 12px; }
+  .upd-btns { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+
   /* ---- Sprache / Language (v0.88) ---- */
   .lang-switch { display: flex; gap: 8px; margin: 2px 0 14px; }
   .lang-switch.compact { margin: 0 8px 0 auto; gap: 5px; }
   .lang-btn { flex: 1; padding: 9px 12px; border-radius: 11px; font-weight: 800; font-size: 13px; }
   .lang-switch.compact .lang-btn { flex: 0 0 auto; padding: 5px 9px; font-size: 15px; }
+  .lang-code { display: inline-block; min-width: 30px; padding: 1px 5px; margin-right: 4px; border-radius: 6px; font-size: 11px; font-weight: 900; letter-spacing: .5px; background: rgba(255,255,255,.12); }
+  .lang-switch.compact .lang-btn { font-size: 12px; font-weight: 900; letter-spacing: .5px; }
   .lang-btn.active { background: linear-gradient(135deg, var(--active-btn), var(--active-btn-end)); color: var(--active-btn-text); }
 
   /* ---- Alte Matches übernehmen (v0.85) ---- */

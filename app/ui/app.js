@@ -532,6 +532,68 @@ function applyThemeToDom(theme, st) {
   }
 }
 
+// ================= UPDATE-PRÜFUNG (v0.90) =================
+let UPDATE_SCHEDULED = false;
+let UPDATE_INFO = null;
+function _escHtml(s) {
+  return String(s == null ? "" : s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+function _infoToast(msg) {
+  const t = document.getElementById("copyToast");
+  if (!t) return;
+  t.textContent = msg;
+  t.classList.add("show");
+  clearTimeout(_COPY_TOAST_TMR);
+  _COPY_TOAST_TMR = setTimeout(() => t.classList.remove("show"), 3200);
+}
+function _updBlocked() {
+  if (_otherModalOpen()) return true;
+  const h = document.getElementById("historyImportModal");
+  return !!(h && h.classList.contains("open"));
+}
+async function maybeCheckForUpdate() {
+  if (!STATE || STATE.update_check_enabled === false) return;
+  if (_updBlocked()) { setTimeout(maybeCheckForUpdate, 2500); return; }   // erst Einrichtung/Import abwarten
+  const r = await pyCall("check_for_update", false);
+  if (r && r.ok && r.newer && !r.skipped) showUpdateModal(r);
+}
+async function checkForUpdateManual() {
+  _infoToast("🔄 Suche nach Updates …");
+  const r = await pyCall("check_for_update", true);
+  if (!r) return;
+  if (r.ok && r.newer) { closeModal("settingsModal"); showUpdateModal(r); }
+  else if (r.ok) _infoToast(`✅ Du hast die neueste Version (${r.current}).`);
+  else if (r.reason === "no_release") _infoToast("ℹ️ Auf GitHub wurde noch keine Version gefunden.");
+  else _infoToast("⚠️ Update-Prüfung fehlgeschlagen – keine Verbindung zu GitHub.");
+}
+function showUpdateModal(r) {
+  UPDATE_INFO = r;
+  const notes = r.notes ? `<pre class="upd-notes" data-no-i18n>${_escHtml(r.notes)}</pre>` : "";
+  document.getElementById("updateBody").innerHTML = `
+    <div style="text-align:center; font-size:13px; opacity:.85;">Auf GitHub gibt es eine neuere Version des Trackers.</div>
+    <div class="upd-ver"><span class="old" data-no-i18n>${_escHtml(r.current)}</span><span>→</span><span class="new" data-no-i18n>${_escHtml(r.latest)}</span></div>
+    ${notes}
+    <div style="font-size:11.5px; opacity:.75; margin-bottom:12px;">So aktualisierst du: Neue ZIP herunterladen, entpacken und in deinen Tracker-Ordner kopieren („Ersetzen“). Deine Matches und Einstellungen bleiben erhalten.</div>
+    <div class="upd-btns">
+      <button onclick="skipUpdateVersion()">Diese Version überspringen</button>
+      <button onclick="closeModal('updateModal')">Später</button>
+      <button class="btn-green" onclick="openUpdatePage()">⬇️ Zur Download-Seite</button>
+    </div>`;
+  document.getElementById("updateModal").classList.add("open");
+}
+async function openUpdatePage() {
+  await pyCall("open_update_page", (UPDATE_INFO && UPDATE_INFO.url) || "");
+  closeModal("updateModal");
+}
+async function skipUpdateVersion() {
+  if (UPDATE_INFO && UPDATE_INFO.latest) await pyCall("skip_update_version", UPDATE_INFO.latest);
+  closeModal("updateModal");
+}
+async function setUpdateCheckEnabled(on) {
+  const st = await pyCall("set_update_check_enabled", !!on);
+  if (st) renderState(st);
+}
+
 // ================= SPRACHE / LANGUAGE (v0.88) =================
 function applyUiLanguage(lang) {
   if (window.I18N) I18N.setLang(lang === "de" ? "de" : "en");
@@ -805,6 +867,9 @@ function renderState(st) {
   }
   const hasProfiles = Array.isArray(st.profiles) && st.profiles.length > 0;
   if (hasProfiles) setTimeout(maybeOfferHistoryImport, 900);
+  const updChk = document.getElementById("updateCheckChk");
+  if (updChk) updChk.checked = st.update_check_enabled !== false;
+  if (!UPDATE_SCHEDULED) { UPDATE_SCHEDULED = true; setTimeout(maybeCheckForUpdate, 3000); }
   if (!hasProfiles && !FIRST_RUN_SETUP_DISMISSED) {
     setTimeout(() => openFirstRunSetupModal(), 60);
   } else if (hasProfiles) {
@@ -2196,6 +2261,7 @@ async function runPlayerSearch(forceRefresh=false) {
       }
     }
     renderPlayerSearchProfile(p, resp.h2h);
+    _psMaybeCompletePartial(p, mySeq, 0);
   } else if (resp.status === "candidates" && (resp.candidates || []).length) {
     if (msgEl) { msgEl.style.color = "var(--accent)"; msgEl.textContent = `${resp.candidates.length} Treffer gefunden – bitte Spieler anklicken:`; }
     if (resEl) resEl.innerHTML = "";
@@ -2217,6 +2283,7 @@ async function runPlayerSearch(forceRefresh=false) {
       </div>`;
     }).join("");
   } else {
+    if (resp.retry_id && _psIsRetryable(resp) && _psScheduleAutoRetry(String(resp.retry_id), 0, mySeq)) return;
     const retryAction = resp.retry_id
       ? `loadPlayerProfileById('${String(resp.retry_id).replace(/'/g, "\\'")}', true)`
       : "runPlayerSearch(true)";
@@ -2231,7 +2298,32 @@ async function runPlayerSearch(forceRefresh=false) {
   }
 }
 
-async function loadPlayerProfileById(bid, forceRefresh=false) {
+// v0.93: Die Brawlhalla-API meldet Spieler oft nur kurzzeitig als "nicht gefunden" oder antwortet mit 5xx.
+// Statt sofort aufzugeben, wird automatisch mehrfach mit wachsender Pause neu geladen (sichtbarer Countdown).
+const PS_AUTO_RETRY_DELAYS = [3, 6, 12];
+function _psIsRetryable(resp) {
+  const t = `${(resp && resp.message) || ""} ${(resp && resp.diag) || ""}`;
+  return /HTTP (404|408|429|5\d\d)|Verbindungsfehler|keine Antwort|timed out|Timeout|nicht erreichbar/i.test(t);
+}
+function _psScheduleAutoRetry(bid, attempt, seq) {
+  const msgEl = document.getElementById("psStatusMsg");
+  if (attempt >= PS_AUTO_RETRY_DELAYS.length) return false;
+  let left = PS_AUTO_RETRY_DELAYS[attempt];
+  const tick = () => {
+    if (seq !== PS_REQ_SEQ) return;                     // neue Suche gestartet -> abbrechen
+    if (left <= 0) { loadPlayerProfileById(bid, true, attempt + 1); return; }
+    if (msgEl) {
+      msgEl.style.color = "#fbbf24";
+      msgEl.textContent = `🔄 Brawlhalla-API antwortet gerade nicht zuverlässig – neuer Versuch in ${left} s (${attempt + 1}/${PS_AUTO_RETRY_DELAYS.length})…`;
+    }
+    left -= 1;
+    setTimeout(tick, 1000);
+  };
+  tick();
+  return true;
+}
+
+async function loadPlayerProfileById(bid, forceRefresh=false, autoAttempt=0) {
   const msgEl = document.getElementById("psStatusMsg");
   const candEl = document.getElementById("psCandidates");
   const mySeq = ++PS_REQ_SEQ;
@@ -2258,8 +2350,10 @@ async function loadPlayerProfileById(bid, forceRefresh=false) {
       }
     }
     renderPlayerSearchProfile(p, resp.h2h);
+    _psMaybeCompletePartial(p, mySeq, autoAttempt);
   } else {
     const safeBid = String(bid || "").replace(/'/g, "\\'");
+    if (_psIsRetryable(resp) && _psScheduleAutoRetry(String(bid || ""), autoAttempt, mySeq)) return;
     renderPlayerSearchError(
       (resp && resp.message) || "Fehler beim Laden.",
       `loadPlayerProfileById('${safeBid}', true)`,
@@ -2269,6 +2363,14 @@ async function loadPlayerProfileById(bid, forceRefresh=false) {
       (resp && resp.retry_id) || String(bid || "")
     );
   }
+}
+
+// Unvollständiges Profil (allgemeine Stats fehlten) -> nach kurzer Pause einmal still vervollständigen
+function _psMaybeCompletePartial(p, seq, autoAttempt) {
+  if (!p || !p.partial || autoAttempt >= PS_AUTO_RETRY_DELAYS.length) return;
+  const bid = String(p.brawlhalla_id || "");
+  if (!bid) return;
+  setTimeout(() => { if (seq === PS_REQ_SEQ) loadPlayerProfileById(bid, true, autoAttempt + 1); }, 5000);
 }
 
 let PS_LAST_PROFILE = null;
@@ -4848,8 +4950,7 @@ function renderHistoryImport(info, manual) {
   }
   const opts = (info.options || []).filter(o => o.count > 0);
   if (!HIST_SEL || !opts.some(o => o.key === HIST_SEL)) HIST_SEL = (opts.find(o => o.key === "30d") || opts[0] || {}).key || "";
-  const warn = info.profile_ready ? "" : `<div class="hist-warn">⚠️ In deinen neuesten Replays wurde kein Spieler deiner Profile gefunden.
-      Lege zuerst ein Profil mit deinem <b>exakten Brawlhalla-Namen</b> an – sonst kann der Tracker dich in den Replays nicht erkennen.</div>`;
+  const warn = info.profile_ready ? "" : `<div class="hist-warn"><div>⚠️ In deinen neuesten Replays wurde kein Spieler deiner Profile gefunden.</div><div>Prüfe, ob dein Profil genau deinen Ingame-Namen hat, oder trage im Profil deine Brawlhalla-ID ein – dann erkennt der Tracker dich auch bei anderer Schreibweise.</div></div>`;
   body.innerHTML = `
     <div class="hist-text">${manual ? "" : "Willkommen! "}${info.total
       ? `Im Replay-Ordner liegen <b>${info.total}</b> 1v1-Matches von Patch ${escHtml(info.newest_patch || "?")}, die noch nicht im Tracker sind. Welche sollen übernommen werden?`
